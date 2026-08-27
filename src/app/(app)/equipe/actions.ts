@@ -1,0 +1,330 @@
+'use server'
+
+import { randomBytes } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+import bcrypt from 'bcryptjs'
+import { db } from '@/lib/db'
+import { requireRole } from '@/lib/auth'
+
+export type TeamState = {
+  error?: string
+  success?: string
+  /** Affiché une seule fois : il n'est jamais relisible ensuite. */
+  generatedPassword?: string
+  generatedFor?: string
+}
+
+/** ~120 bits d'entropie. Le mot de passe n'est stocké que haché. */
+function generatePassword(): string {
+  return randomBytes(15).toString('base64url')
+}
+
+/** Palette lisible sur fond clair, assignée en rotation aux nouveaux membres. */
+const AVATAR_COLORS = [
+  '#4f46e5',
+  '#0891b2',
+  '#059669',
+  '#d97706',
+  '#dc2626',
+  '#7c3aed',
+  '#db2777',
+  '#0284c7',
+]
+
+// ------------------------------------------------------------- Utilisateurs
+
+const createUserSchema = z.object({
+  email: z.email('Adresse e-mail invalide'),
+  name: z.string().trim().min(2, 'Nom trop court'),
+  role: z.enum(['ADMIN', 'SUPPORT', 'VIEWER']),
+})
+
+export async function createUser(
+  _prev: TeamState,
+  formData: FormData,
+): Promise<TeamState> {
+  await requireRole('ADMIN')
+
+  const parsed = createUserSchema.safeParse({
+    email: String(formData.get('email') ?? '').trim().toLowerCase(),
+    name: formData.get('name'),
+    role: formData.get('role'),
+  })
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Champs invalides' }
+  }
+
+  const existing = await db.user.findUnique({
+    where: { email: parsed.data.email },
+    select: { id: true },
+  })
+  if (existing) {
+    return { error: 'Un compte existe déjà avec cette adresse.' }
+  }
+
+  const password = generatePassword()
+  const count = await db.user.count()
+
+  await db.user.create({
+    data: {
+      ...parsed.data,
+      passwordHash: await bcrypt.hash(password, 12),
+      avatarColor: AVATAR_COLORS[count % AVATAR_COLORS.length]!,
+    },
+  })
+
+  revalidatePath('/equipe')
+  return {
+    success: `Compte créé pour ${parsed.data.name}.`,
+    generatedPassword: password,
+    generatedFor: parsed.data.email,
+  }
+}
+
+export async function updateUserRole(
+  userId: string,
+  role: string,
+): Promise<TeamState> {
+  const admin = await requireRole('ADMIN')
+
+  const valid = ['ADMIN', 'SUPPORT', 'VIEWER'] as const
+  if (!valid.includes(role as (typeof valid)[number])) {
+    return { error: 'Rôle inconnu.' }
+  }
+
+  if (userId === admin.id && role !== 'ADMIN') {
+    return {
+      error: 'Vous ne pouvez pas retirer votre propre rôle administrateur.',
+    }
+  }
+
+  if (role !== 'ADMIN' && (await isLastActiveAdmin(userId))) {
+    return {
+      error: "C'est le dernier administrateur actif — l'espace deviendrait ingérable.",
+    }
+  }
+
+  await db.user.update({
+    where: { id: userId },
+    data: { role: role as (typeof valid)[number] },
+  })
+
+  revalidatePath('/equipe')
+  return { success: 'Rôle mis à jour.' }
+}
+
+export async function toggleUserActive(userId: string): Promise<TeamState> {
+  const admin = await requireRole('ADMIN')
+
+  if (userId === admin.id) {
+    return { error: 'Vous ne pouvez pas désactiver votre propre compte.' }
+  }
+
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { isActive: true },
+  })
+  if (!user) return { error: 'Utilisateur introuvable.' }
+
+  if (user.isActive && (await isLastActiveAdmin(userId))) {
+    return { error: "C'est le dernier administrateur actif." }
+  }
+
+  await db.user.update({
+    where: { id: userId },
+    data: { isActive: !user.isActive },
+  })
+
+  // Désactiver un compte doit couper les sessions en cours, sinon l'accès
+  // survit à la décision.
+  if (user.isActive) {
+    await db.session.deleteMany({ where: { userId } })
+  }
+
+  revalidatePath('/equipe')
+  return {
+    success: user.isActive
+      ? 'Compte désactivé et sessions fermées.'
+      : 'Compte réactivé.',
+  }
+}
+
+export async function resetUserPassword(userId: string): Promise<TeamState> {
+  await requireRole('ADMIN')
+
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { email: true, name: true },
+  })
+  if (!user) return { error: 'Utilisateur introuvable.' }
+
+  const password = generatePassword()
+  await db.user.update({
+    where: { id: userId },
+    data: { passwordHash: await bcrypt.hash(password, 12) },
+  })
+  await db.session.deleteMany({ where: { userId } })
+
+  revalidatePath('/equipe')
+  return {
+    success: `Mot de passe réinitialisé pour ${user.name}. Ses sessions ont été fermées.`,
+    generatedPassword: password,
+    generatedFor: user.email,
+  }
+}
+
+/**
+ * L'identifiant Slack permet de mentionner nommément un administrateur quand
+ * une anomalie apparaît. Il se copie depuis Slack : profil → « Copier
+ * l'identifiant du membre ».
+ */
+export async function setSlackUserId(
+  userId: string,
+  slackUserId: string,
+): Promise<TeamState> {
+  await requireRole('ADMIN')
+
+  const value = slackUserId.trim().toUpperCase()
+
+  if (value && !/^[UW][A-Z0-9]{6,}$/.test(value)) {
+    return {
+      error:
+        "Identifiant Slack invalide — il commence par U et se copie depuis le profil du membre.",
+    }
+  }
+
+  await db.user.update({
+    where: { id: userId },
+    data: { slackUserId: value || null },
+  })
+
+  revalidatePath('/equipe')
+  return {
+    success: value
+      ? 'Identifiant Slack enregistré.'
+      : 'Identifiant Slack retiré.',
+  }
+}
+
+async function isLastActiveAdmin(userId: string): Promise<boolean> {
+  const others = await db.user.count({
+    where: { role: 'ADMIN', isActive: true, NOT: { id: userId } },
+  })
+  return others === 0
+}
+
+// ------------------------------------------------------------------ Groupes
+
+const groupSchema = z.object({
+  name: z.string().trim().min(2, 'Nom de groupe trop court'),
+  description: z
+    .string()
+    .trim()
+    .transform((v) => (v === '' ? undefined : v))
+    .optional(),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i, 'Couleur invalide'),
+})
+
+export async function createGroup(
+  _prev: TeamState,
+  formData: FormData,
+): Promise<TeamState> {
+  await requireRole('ADMIN')
+
+  const parsed = groupSchema.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Champs invalides' }
+  }
+
+  const existing = await db.userGroup.findUnique({
+    where: { name: parsed.data.name },
+    select: { id: true },
+  })
+  if (existing) return { error: 'Un groupe porte déjà ce nom.' }
+
+  await db.userGroup.create({ data: parsed.data })
+
+  revalidatePath('/equipe')
+  return { success: `Groupe « ${parsed.data.name} » créé.` }
+}
+
+export async function deleteGroup(groupId: string): Promise<TeamState> {
+  await requireRole('ADMIN')
+
+  const clients = await db.client.count({ where: { groupId } })
+  if (clients > 0) {
+    return {
+      error: `${clients} dossier(s) sont rattachés à ce groupe. Réassignez-les avant de le supprimer.`,
+    }
+  }
+
+  await db.userGroup.delete({ where: { id: groupId } })
+
+  revalidatePath('/equipe')
+  return { success: 'Groupe supprimé.' }
+}
+
+export async function addGroupMember(
+  groupId: string,
+  userId: string,
+): Promise<TeamState> {
+  await requireRole('ADMIN')
+
+  await db.userGroupMember.upsert({
+    where: { groupId_userId: { groupId, userId } },
+    update: {},
+    create: { groupId, userId },
+  })
+
+  revalidatePath('/equipe')
+  return { success: 'Membre ajouté au groupe.' }
+}
+
+export async function removeGroupMember(
+  groupId: string,
+  userId: string,
+): Promise<TeamState> {
+  await requireRole('ADMIN')
+
+  await db.userGroupMember.delete({
+    where: { groupId_userId: { groupId, userId } },
+  })
+
+  revalidatePath('/equipe')
+  return { success: 'Membre retiré du groupe.' }
+}
+
+/** Un seul référent par groupe : c'est lui qui reçoit les escalades. */
+export async function setGroupLead(
+  groupId: string,
+  userId: string,
+): Promise<TeamState> {
+  await requireRole('ADMIN')
+
+  const current = await db.userGroupMember.findUnique({
+    where: { groupId_userId: { groupId, userId } },
+    select: { isLead: true },
+  })
+  if (!current) return { error: 'Ce membre ne fait pas partie du groupe.' }
+
+  await db.$transaction([
+    db.userGroupMember.updateMany({
+      where: { groupId },
+      data: { isLead: false },
+    }),
+    ...(current.isLead
+      ? []
+      : [
+          db.userGroupMember.update({
+            where: { groupId_userId: { groupId, userId } },
+            data: { isLead: true },
+          }),
+        ]),
+  ])
+
+  revalidatePath('/equipe')
+  return {
+    success: current.isLead ? 'Référent retiré.' : 'Référent désigné.',
+  }
+}

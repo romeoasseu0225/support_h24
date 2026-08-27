@@ -1,0 +1,93 @@
+import { CheckCircle2 } from 'lucide-react'
+import { db } from '@/lib/db'
+import { requireUser } from '@/lib/auth'
+import { plural } from '@/lib/utils'
+import { Card, CardHeader, EmptyState, PageHeader } from '@/components/ui'
+import { TaskRow } from '@/components/task-row'
+import { SweepButton } from './sweep-button'
+
+export const metadata = { title: 'Relances — BPay Support' }
+
+export default async function RelancesPage() {
+  const user = await requireUser()
+
+  // Le balayage ne tourne plus au rendu : il écrit en base et faisait attendre
+  // l'utilisateur à chaque affichage. Il passe désormais par le planificateur
+  // (POST /api/cron/scan) ou par le bouton ci-dessous.
+  const [mine, others] = await Promise.all([
+    db.followUpTask.findMany({
+      where: { status: { in: ['OPEN', 'ESCALATED'] }, assigneeId: user.id },
+      orderBy: [{ status: 'desc' }, { dueAt: 'asc' }],
+      include: {
+        client: { select: { id: true, name: true, stage: true } },
+        assignee: { select: { name: true } },
+      },
+    }),
+    db.followUpTask.findMany({
+      where: {
+        status: { in: ['OPEN', 'ESCALATED'] },
+        NOT: { assigneeId: user.id },
+      },
+      orderBy: [{ status: 'desc' }, { dueAt: 'asc' }],
+      include: {
+        client: { select: { id: true, name: true, stage: true } },
+        assignee: { select: { name: true } },
+      },
+    }),
+  ])
+
+  return (
+    <>
+      <PageHeader
+        title="Relances"
+        description="Une relance ne se ferme qu'en enregistrant un contact réel avec le client."
+        action={<SweepButton />}
+      />
+
+      <div className="space-y-6">
+        <Card>
+          <CardHeader
+            title="À votre charge"
+            description={
+              mine.length > 0
+                ? `${mine.length} ${plural(mine.length, 'client')} à recontacter`
+                : undefined
+            }
+          />
+          {mine.length === 0 ? (
+            <EmptyState
+              icon={<CheckCircle2 className="size-8" />}
+              title="Vous êtes à jour"
+              description="Aucun de vos clients n'a dépassé son délai de silence."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {mine.map((task) => (
+                <TaskRow key={task.id} task={task} />
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Reste de l'équipe"
+            description="Visible de tous : une relance oubliée ne doit pas rester invisible."
+          />
+          {others.length === 0 ? (
+            <EmptyState
+              title="Rien en attente ailleurs"
+              description="Le reste du portefeuille est à jour."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {others.map((task) => (
+                <TaskRow key={task.id} task={task} />
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </>
+  )
+}
