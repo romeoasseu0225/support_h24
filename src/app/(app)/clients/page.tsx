@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Building2, Plus } from 'lucide-react'
-import { listClients } from '@/lib/queries'
+import { listClientsPage } from '@/lib/queries'
 import {
   CLIENT_TYPE_LABELS,
   PIPELINE_STAGES,
@@ -10,6 +10,7 @@ import { initials, plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui'
 import { ClientFilters } from './client-filters'
 import { SyncButton } from './sync-button'
+import { Pagination } from '@/components/pagination'
 
 export const metadata = { title: 'Clients — SupportH24' }
 
@@ -20,16 +21,31 @@ export default async function ClientsPage({
   const query = typeof params.q === 'string' ? params.q.trim() : ''
   const stage = typeof params.stage === 'string' ? params.stage : ''
 
-  const clients = await listClients({
-    ...(query ? { name: { contains: query } } : {}),
-    ...(stage ? { stage: stage as never } : {}),
-  })
+  const requested = Number(params.page)
+  const { clients, total, page, pageCount, pageSize } = await listClientsPage(
+    {
+      ...(query ? { name: { contains: query } } : {}),
+      ...(stage ? { stage: stage as never } : {}),
+    },
+    Number.isFinite(requested) && requested > 0 ? requested : 1,
+  )
+
+  // Les filtres survivent au changement de page : sans cela, passer à la page 2
+  // repartirait sur le portefeuille entier.
+  const hrefFor = (target: number) => {
+    const next = new URLSearchParams()
+    if (query) next.set('q', query)
+    if (stage) next.set('stage', stage)
+    if (target > 1) next.set('page', String(target))
+    const qs = next.toString()
+    return qs ? `/clients?${qs}` : '/clients'
+  }
 
   return (
     <>
       <PageHeader
         title="Clients et partenaires"
-        description={`${clients.length} ${plural(clients.length, 'dossier')} suivi${clients.length > 1 ? 's' : ''}`}
+        description={`${total} ${plural(total, 'dossier')} suivi${total > 1 ? 's' : ''}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <SyncButton />
@@ -65,7 +81,8 @@ export default async function ClientsPage({
             }
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="overflow-x-auto">
             <table className="w-full min-w-[52rem] text-sm">
               <thead>
                 <tr className="border-b border-border bg-subtle text-left">
@@ -163,7 +180,16 @@ export default async function ClientsPage({
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+            <Pagination
+              page={page}
+              pageCount={pageCount}
+              total={total}
+              pageSize={pageSize}
+              buildHref={hrefFor}
+              label="dossiers"
+            />
+          </>
         )}
       </Card>
     </>

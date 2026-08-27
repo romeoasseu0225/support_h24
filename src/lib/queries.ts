@@ -1,5 +1,3 @@
-import 'server-only'
-
 import type { Prisma } from '@prisma/client'
 import { db } from './db'
 import { getSlaByStage, riskScore, silenceState, type RiskScore, type SilenceState } from './cadence'
@@ -30,6 +28,41 @@ export type ClientCard = Prisma.ClientGetPayload<{
   risk: RiskScore
 }
 
+export type ClientPage = {
+  clients: ClientCard[]
+  total: number
+  page: number
+  pageSize: number
+  pageCount: number
+}
+
+export const CLIENTS_PAGE_SIZE = 25
+
+/**
+ * Charge une page du portefeuille. La pagination se fait en base : depuis
+ * l'import des marchands, la liste dépasse la centaine de dossiers et tout
+ * rapatrier pour n'en afficher que vingt-cinq serait du gâchis.
+ */
+export async function listClientsPage(
+  where: Prisma.ClientWhereInput = {},
+  page = 1,
+  pageSize = CLIENTS_PAGE_SIZE,
+): Promise<ClientPage> {
+  const filter: Prisma.ClientWhereInput = { archivedAt: null, ...where }
+  const total = await db.client.count({ where: filter })
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
+  // Un numéro de page hors bornes (filtre modifié, lien périmé) ramène sur la
+  // dernière page plutôt que sur une liste vide sans explication.
+  const current = Math.min(Math.max(1, page), pageCount)
+
+  const clients = await listClients(where, {
+    skip: (current - 1) * pageSize,
+    take: pageSize,
+  })
+
+  return { clients, total, page: current, pageSize, pageCount }
+}
+
 /**
  * Charge le portefeuille avec silence et risque déjà calculés. Les compteurs de
  * blocages critiques passent par une agrégation séparée : un `_count` filtré par
@@ -37,6 +70,7 @@ export type ClientCard = Prisma.ClientGetPayload<{
  */
 export async function listClients(
   where: Prisma.ClientWhereInput = {},
+  range?: { skip: number; take: number },
 ): Promise<ClientCard[]> {
   const [slaByStage, clients, criticalCounts] = await Promise.all([
     getSlaByStage(),
@@ -44,6 +78,7 @@ export async function listClients(
       where: { archivedAt: null, ...where },
       select: CLIENT_CARD_SELECT,
       orderBy: { name: 'asc' },
+      ...(range ?? {}),
     }),
     db.blocker.groupBy({
       by: ['clientId'],
