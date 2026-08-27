@@ -1,4 +1,4 @@
-// Schéma BPay Support — suivi d'intégration clients & partenaires
+// Schéma SupportH24 — suivi d'intégration clients & partenaires
 generator client {
   provider = "prisma-client-js"
 }
@@ -21,7 +21,7 @@ model User {
   name         String
   passwordHash String
   role         Role     @default(SUPPORT)
-  avatarColor  String   @default("#6366f1")
+  avatarColor  String   @default("#2e6f52")
   /// Identifiant Slack (U…), pour être mentionne nommement dans les alertes.
   slackUserId  String?
   isActive     Boolean  @default(true)
@@ -444,7 +444,7 @@ model UserGroup {
   id          String   @id @default(cuid())
   name        String   @unique
   description String?  @db.Text
-  color       String   @default("#6366f1")
+  color       String   @default("#2e6f52")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

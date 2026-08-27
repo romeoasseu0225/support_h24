@@ -25,7 +25,7 @@ import {
 import { Feedback } from './members-panel'
 
 const PALETTE = [
-  '#4f46e5',
+  '#2e6f52',
   '#0891b2',
   '#059669',
   '#d97706',

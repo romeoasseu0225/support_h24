@@ -22,7 +22,7 @@ function generatePassword(): string {
 
 /** Palette lisible sur fond clair, assignée en rotation aux nouveaux membres. */
 const AVATAR_COLORS = [
-  '#4f46e5',
+  '#2e6f52',
   '#0891b2',
   '#059669',
   '#d97706',

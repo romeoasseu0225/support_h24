@@ -43,11 +43,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-surface">
         <div className="flex items-center gap-2.5 px-5 py-5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-white">
-            B
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-[11px] font-bold tracking-tight text-white">
+            H24
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-semibold text-ink">BPay Support</p>
+            <p className="text-sm font-semibold text-ink">SupportH24</p>
             <p className="text-xs text-muted">Suivi des intégrations</p>
           </div>
         </div>

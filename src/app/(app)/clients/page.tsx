@@ -10,7 +10,7 @@ import { initials, plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui'
 import { ClientFilters } from './client-filters'
 
-export const metadata = { title: 'Clients — BPay Support' }
+export const metadata = { title: 'Clients — SupportH24' }
 
 export default async function ClientsPage({
   searchParams,

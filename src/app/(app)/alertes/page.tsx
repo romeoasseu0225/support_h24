@@ -5,7 +5,7 @@ import { proactiveDetectionAvailable } from '@/lib/bpay/readonly'
 import { PageHeader } from '@/components/ui'
 import { AlertsPanel } from './alerts-panel'
 
-export const metadata = { title: 'Alertes — BPay Support' }
+export const metadata = { title: 'Alertes — SupportH24' }
 
 export default async function AlertesPage() {
   await requireUser()

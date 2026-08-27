@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/ui'
 import { MembersPanel } from './members-panel'
 import { GroupsPanel } from './groups-panel'
 
-export const metadata = { title: 'Équipe — BPay Support' }
+export const metadata = { title: 'Équipe — SupportH24' }
 
 const TABS = [
   { key: 'membres', label: 'Membres' },

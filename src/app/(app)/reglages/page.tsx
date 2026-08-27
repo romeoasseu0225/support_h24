@@ -8,7 +8,7 @@ import {
 import { PageHeader } from '@/components/ui'
 import { SlackSettings } from './slack-settings'
 
-export const metadata = { title: 'Réglages — BPay Support' }
+export const metadata = { title: 'Réglages — SupportH24' }
 
 export default async function ReglagesPage() {
   await requireRole('ADMIN')

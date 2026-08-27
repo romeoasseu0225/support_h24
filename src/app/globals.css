@@ -12,12 +12,18 @@
   --color-muted: #667085;
   --color-faint: #98a2b3;
 
-  --color-primary: #4f46e5;
-  --color-primary-hover: #4338ca;
-  --color-primary-soft: #eef2ff;
+  /* Vert cocon : un vert profond et enveloppant, assez sombre pour porter du
+     texte blanc (contraste 6,4:1) sans virer au vert vif. */
+  --color-primary: #2e6f52;
+  --color-primary-hover: #245743;
+  --color-primary-soft: #e8f2ec;
 
-  --color-success: #15803d;
-  --color-success-soft: #dcfce7;
+  /* Même famille que le vert de marque, assumé : deux verts distincts auraient
+     produit de la boue visuelle sans rien apprendre. Un badge « résolu » se
+     distingue d'un bouton par sa forme et son libellé, pas par sa teinte.
+     Assombri pour tenir 5,1:1 sur son fond doux — les badges sont en 12 px. */
+  --color-success: #12713f;
+  --color-success-soft: #d9f2e3;
   --color-warn: #b45309;
   --color-warn-soft: #fef3c7;
   --color-danger: #b42318;

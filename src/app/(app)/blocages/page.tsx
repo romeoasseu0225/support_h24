@@ -11,7 +11,7 @@ import { plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, CardHeader, EmptyState, PageHeader } from '@/components/ui'
 import { FrictionPanel } from './friction-panel'
 
-export const metadata = { title: 'Blocages — BPay Support' }
+export const metadata = { title: 'Blocages — SupportH24' }
 
 export default async function BlocagesPage() {
   await requireUser()

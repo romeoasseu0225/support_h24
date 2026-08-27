@@ -266,12 +266,12 @@ export async function notifyProactiveAlerts(
 
 /** Message envoyé depuis l'écran de réglages pour valider la configuration. */
 export async function sendSlackTest(): Promise<boolean> {
-  return postToSlack('BPay Support est connecté à ce canal.', [
+  return postToSlack('SupportH24 est connecté à ce canal.', [
     {
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: '✅ *BPay Support est connecté à ce canal.*\nLes alertes de relance arriveront ici.',
+        text: '✅ *SupportH24 est connecté à ce canal.*\nLes alertes de relance arriveront ici.',
       },
     },
   ])

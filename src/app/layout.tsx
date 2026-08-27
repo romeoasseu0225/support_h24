@@ -8,7 +8,7 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: 'BPay Support — Suivi des intégrations',
+  title: 'SupportH24 — Suivi des intégrations',
   description:
     "Suivi des intégrations clients et partenaires BPay : avancement, blocages, satisfaction et relances.",
 }

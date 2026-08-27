@@ -41,7 +41,7 @@ async function main() {
     },
   })
 
-  const cookie = `bpay_session=${token}`
+  const cookie = `supporth24_session=${token}`
 
   // La fiche client porte l'essentiel de l'interface : on en crée une le temps
   // du test plutôt que de dépendre des données réelles.

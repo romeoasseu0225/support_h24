@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/auth'
 import { PageHeader } from '@/components/ui'
 import { NewClientForm } from './new-client-form'
 
-export const metadata = { title: 'Nouveau client — BPay Support' }
+export const metadata = { title: 'Nouveau client — SupportH24' }
 
 export default async function NewClientPage() {
   const user = await requireUser()

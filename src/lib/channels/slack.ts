@@ -135,7 +135,7 @@ export async function verifySlackCredentials(
   try {
     if (mode === 'WEBHOOK') {
       const result = await postWebhook(secret.trim(), {
-        text: 'BPay Support est connecté à ce canal. Les alertes arriveront ici.',
+        text: 'SupportH24 est connecté à ce canal. Les alertes arriveront ici.',
       })
       return result.ok
         ? { ok: true, mode, label: 'ce canal' }

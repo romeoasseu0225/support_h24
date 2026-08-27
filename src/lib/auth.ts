@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs'
 import type { Role, User } from '@prisma/client'
 import { db } from './db'
 
-const COOKIE_NAME = 'bpay_session'
+const COOKIE_NAME = 'supporth24_session'
 const SESSION_DAYS = 30
 
 export type SessionUser = Pick<

@@ -6,7 +6,7 @@ import { Card, CardHeader, EmptyState, PageHeader } from '@/components/ui'
 import { TaskRow } from '@/components/task-row'
 import { SweepButton } from './sweep-button'
 
-export const metadata = { title: 'Relances — BPay Support' }
+export const metadata = { title: 'Relances — SupportH24' }
 
 export default async function RelancesPage() {
   const user = await requireUser()
