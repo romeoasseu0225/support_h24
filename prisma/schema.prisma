@@ -10,6 +10,8 @@ datasource db {
 // ---------------------------------------------------------------- Utilisateurs
 
 enum Role {
+  /// Au-dessus d'ADMIN : seul habilité à activer ou couper les fonctions IA.
+  SUPER_ADMIN
   ADMIN
   SUPPORT
   VIEWER
@@ -213,17 +215,22 @@ model Blocker {
   /// clients bloqués sur le même point mais décrit différemment.
   canonicalCategory String?
   origin      RecordOrigin    @default(MANUAL)
+  /// Analyse de conversation dont ce blocage est issu, le cas échéant.
+  /// Permet de rapporter ce qu'un import WhatsApp a réellement fait remonter.
+  analysisId  String?
   openedAt    DateTime        @default(now())
   resolvedAt  DateTime?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
   client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  assignee User?  @relation("BlockerAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assignee User?      @relation("BlockerAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  analysis AiAnalysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)
 
   @@index([clientId, status])
   @@index([assigneeId])
   @@index([canonicalCategory])
+  @@index([analysisId])
 }
 
 // ---------------------------------------------------------- Moteur de relance
@@ -370,7 +377,8 @@ model AiAnalysis {
   completedAt  DateTime?
 
   client Client?         @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  import WhatsappImport? @relation(fields: [importId], references: [id], onDelete: Cascade)
+  import   WhatsappImport? @relation(fields: [importId], references: [id], onDelete: Cascade)
+  blockers Blocker[]
 
   @@index([clientId, kind])
   @@index([importId])
@@ -422,6 +430,16 @@ enum ChannelStatus {
 /// Un canal externe branché à l'application. Aucun n'est actif par défaut :
 /// tant qu'aucune ligne n'existe, les routes et notifications correspondantes
 /// restent inertes.
+/// Réglages généraux de l'espace, sous forme clé/valeur. Une table plutôt
+/// qu'une colonne par option : les réglages arrivent au fil de l'eau et ne
+/// méritent pas une migration à chaque fois.
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
 model ChannelConnection {
   id         String        @id @default(cuid())
   type       ChannelType   @unique

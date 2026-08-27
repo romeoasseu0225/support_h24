@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, MessageSquare, Phone, Mail } from 'lucide-react'
+import { ArrowLeft, FileText, MessageSquare, Phone, Mail } from 'lucide-react'
 import { db } from '@/lib/db'
 import { requireUser } from '@/lib/auth'
 import { getSlaByStage, riskScore, silenceState } from '@/lib/cadence'
@@ -12,7 +12,7 @@ import {
 } from '@/lib/constants'
 import { formatDate, plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, CardHeader, EmptyState } from '@/components/ui'
-import { aiAvailable } from '@/lib/ai/client'
+import { aiUsable } from '@/lib/ai/settings'
 import { ContactForm } from './contact-form'
 import { ImportPanel } from './import-panel'
 import { MilestoneList } from './milestone-list'
@@ -69,13 +69,22 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
 
   return (
     <>
-      <Link
-        href="/clients"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"
-      >
-        <ArrowLeft className="size-4" />
-        Retour aux clients
-      </Link>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/clients"
+          className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"
+        >
+          <ArrowLeft className="size-4" />
+          Retour aux clients
+        </Link>
+        <Link
+          href={`/clients/${client.id}/rapport`}
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-primary ring-1 ring-inset ring-border-strong transition-colors hover:bg-primary-soft"
+        >
+          <FileText className="size-4" />
+          Rapport des blocages
+        </Link>
+      </div>
 
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -155,7 +164,7 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
             currentSatisfaction={client.satisfaction}
           />
 
-          <ImportPanel clientId={client.id} aiAvailable={aiAvailable()} />
+          <ImportPanel clientId={client.id} aiAvailable={await aiUsable()} />
 
           <Card>
             <CardHeader

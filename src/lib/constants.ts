@@ -98,9 +98,26 @@ export const BLOCKER_STATUS_LABELS: Record<BlockerStatus, string> = {
 }
 
 export const ROLE_LABELS: Record<Role, string> = {
+  SUPER_ADMIN: 'Super administrateur',
   ADMIN: 'Administrateur',
   SUPPORT: 'Support',
   VIEWER: 'Lecture seule',
+}
+
+/**
+ * Hiérarchie des rôles. Vit ici plutôt que dans auth.ts, qui est réservé au
+ * serveur : savoir qu'un super administrateur domine un administrateur est de
+ * la connaissance métier, utilisable aussi côté client et en ligne de commande.
+ */
+export const ROLE_RANK: Record<Role, number> = {
+  VIEWER: 0,
+  SUPPORT: 1,
+  ADMIN: 2,
+  SUPER_ADMIN: 3,
+}
+
+export function roleAtLeast(role: Role, minimum: Role): boolean {
+  return ROLE_RANK[role] >= ROLE_RANK[minimum]
 }
 
 /** Technologies BPay proposées à la saisie (champ libre également accepté). */

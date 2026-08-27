@@ -88,18 +88,35 @@ export async function updateUserRole(
 ): Promise<TeamState> {
   const admin = await requireRole('ADMIN')
 
-  const valid = ['ADMIN', 'SUPPORT', 'VIEWER'] as const
+  const valid = ['SUPER_ADMIN', 'ADMIN', 'SUPPORT', 'VIEWER'] as const
   if (!valid.includes(role as (typeof valid)[number])) {
     return { error: 'Rôle inconnu.' }
   }
 
-  if (userId === admin.id && role !== 'ADMIN') {
+  // Un administrateur ordinaire ne peut ni se hisser au rang supérieur, ni
+  // en dégrader quelqu'un : le super administrateur ne se prend pas, il se donne.
+  const target = await db.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  })
+  if (!target) return { error: 'Utilisateur introuvable.' }
+
+  if (
+    admin.role !== 'SUPER_ADMIN' &&
+    (role === 'SUPER_ADMIN' || target.role === 'SUPER_ADMIN')
+  ) {
     return {
-      error: 'Vous ne pouvez pas retirer votre propre rôle administrateur.',
+      error: 'Seul un super administrateur peut attribuer ou retirer ce rôle.',
     }
   }
 
-  if (role !== 'ADMIN' && (await isLastActiveAdmin(userId))) {
+  if (userId === admin.id && role !== admin.role) {
+    return {
+      error: 'Vous ne pouvez pas modifier votre propre rôle.',
+    }
+  }
+
+  if (role !== 'ADMIN' && role !== 'SUPER_ADMIN' && (await isLastActiveAdmin(userId))) {
     return {
       error: "C'est le dernier administrateur actif — l'espace deviendrait ingérable.",
     }
@@ -207,9 +224,14 @@ export async function setSlackUserId(
   }
 }
 
+/** Compte les deux rangs : un super administrateur reste un administrateur. */
 async function isLastActiveAdmin(userId: string): Promise<boolean> {
   const others = await db.user.count({
-    where: { role: 'ADMIN', isActive: true, NOT: { id: userId } },
+    where: {
+      role: { in: ['ADMIN', 'SUPER_ADMIN'] },
+      isActive: true,
+      NOT: { id: userId },
+    },
   })
   return others === 0
 }

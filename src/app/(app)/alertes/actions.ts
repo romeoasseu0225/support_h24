@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireUser } from '@/lib/auth'
 import { runProactiveScan } from '@/lib/proactive'
-import { aiAvailable, costUsd, formatCost } from '@/lib/ai/client'
+import { costUsd, formatCost } from '@/lib/ai/client'
+import { aiUnavailableReason } from '@/lib/ai/settings'
 import {
   draftProactiveMessage,
   type ProactiveDraft,
@@ -49,12 +50,8 @@ export async function scanNow(): Promise<AlertState> {
 export async function draftMessage(alertId: string): Promise<AlertState> {
   await requireUser()
 
-  if (!aiAvailable()) {
-    return {
-      error:
-        "ANTHROPIC_API_KEY n'est pas renseignée — la rédaction automatique est indisponible.",
-    }
-  }
+  const blocked = await aiUnavailableReason()
+  if (blocked) return { error: blocked }
 
   const alert = await db.proactiveAlert.findUnique({
     where: { id: alertId },

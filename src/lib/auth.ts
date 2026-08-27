@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import bcrypt from 'bcryptjs'
 import type { Role, User } from '@prisma/client'
 import { db } from './db'
+import { roleAtLeast } from './constants'
 
 const COOKIE_NAME = 'supporth24_session'
 const SESSION_DAYS = 30
@@ -105,10 +106,8 @@ export async function requireUser(): Promise<SessionUser> {
   return user
 }
 
-const ROLE_RANK: Record<Role, number> = { VIEWER: 0, SUPPORT: 1, ADMIN: 2 }
-
 export function hasAtLeast(user: SessionUser, role: Role): boolean {
-  return ROLE_RANK[user.role] >= ROLE_RANK[role]
+  return roleAtLeast(user.role, role)
 }
 
 export async function requireRole(role: Role): Promise<SessionUser> {

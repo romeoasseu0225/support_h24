@@ -11,6 +11,7 @@ import {
   type SlackConfig,
 } from '@/lib/channels/slack'
 import { sendSlackTest } from '@/lib/notify'
+import { setAiEnabled } from '@/lib/ai/settings'
 
 export type SettingsState = { error?: string; success?: string }
 
@@ -162,6 +163,24 @@ export async function testSlackConnection(): Promise<SettingsState> {
 
   revalidatePath('/reglages')
   return { success: 'Message de test envoyé — vérifiez votre canal Slack.' }
+}
+
+/**
+ * Couper l'IA est une décision qui engage tout l'espace de travail et la
+ * dépense associée : elle est réservée au super administrateur, pas aux
+ * administrateurs ordinaires.
+ */
+export async function toggleAi(enabled: boolean): Promise<SettingsState> {
+  const user = await requireRole('SUPER_ADMIN')
+
+  await setAiEnabled(enabled, user.email)
+
+  revalidatePath('/', 'layout')
+  return {
+    success: enabled
+      ? "Analyse IA réactivée pour l'ensemble de l'équipe."
+      : "Analyse IA désactivée : plus aucun appel au modèle ne sera émis.",
+  }
 }
 
 export async function disconnectSlack(): Promise<void> {

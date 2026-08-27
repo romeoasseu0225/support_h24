@@ -42,6 +42,35 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Impression : le rapport doit sortir en A4 propre, sans navigation ni
+   aplats de couleur perdus par les imprimantes. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  /* Sans cela, les fonds et les jauges disparaissent à l'impression. */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Un blocage coupé en deux entre deux pages est illisible. */
+  li,
+  section {
+    break-inside: avoid;
+  }
+
+  a[href]::after {
+    content: '';
+  }
+}
+
 /* Repère de focus uniforme : l'outil se pilote beaucoup au clavier. */
 @layer base {
   :focus-visible {

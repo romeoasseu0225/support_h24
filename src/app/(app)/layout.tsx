@@ -2,13 +2,16 @@ import type { ReactNode } from 'react'
 import { LogOut } from 'lucide-react'
 import { db } from '@/lib/db'
 import { requireUser } from '@/lib/auth'
-import { ROLE_LABELS } from '@/lib/constants'
+import { ROLE_LABELS, roleAtLeast } from '@/lib/constants'
 import { initials } from '@/lib/utils'
 import { SidebarNav, type NavItem } from '@/components/sidebar-nav'
 import { logout } from './actions'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser()
+  // Tester le rang, pas l'égalité : un super administrateur est un
+  // administrateur, et se verrait sinon privé de ses propres écrans.
+  const isAdmin = roleAtLeast(user.role, 'ADMIN')
 
   // Le compteur de relances est la seule information qu'on veut voir en
   // permanence : c'est elle qui déclenche l'action.
@@ -22,7 +25,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const openTasks = await db.followUpTask.count({
     where: {
       status: { in: ['OPEN', 'ESCALATED'] },
-      ...(user.role === 'ADMIN' ? {} : { assigneeId: user.id }),
+      ...(isAdmin ? {} : { assigneeId: user.id }),
     },
   })
 
@@ -34,14 +37,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     { href: '/blocages', label: 'Blocages', icon: 'blocages' },
   ]
 
-  if (user.role === 'ADMIN') {
+  if (isAdmin) {
     items.push({ href: '/equipe', label: 'Équipe', icon: 'equipe' })
     items.push({ href: '/reglages', label: 'Réglages', icon: 'reglages' })
   }
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-surface">
+      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-surface print:hidden">
         <div className="flex items-center gap-2.5 px-5 py-5">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-[11px] font-bold tracking-tight text-white">
             H24
@@ -85,7 +88,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 px-8 py-7">{children}</main>
+      <main className="min-w-0 flex-1 px-8 py-7 print:p-0">{children}</main>
     </div>
   )
 }

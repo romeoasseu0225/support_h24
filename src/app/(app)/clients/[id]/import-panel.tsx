@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Check,
   CircleHelp,
+  FileText,
   Handshake,
   LoaderCircle,
   MessageSquareText,
@@ -127,6 +128,7 @@ export function ImportPanel({
         <AnalysisReport
           analysis={analysis.analysis}
           analysisId={analysis.analysisId}
+          clientId={clientId}
           cost={analysis.cost}
         />
       ) : null}
@@ -234,10 +236,12 @@ function ScopeChooser({
 function AnalysisReport({
   analysis,
   analysisId,
+  clientId,
   cost,
 }: {
   analysis: NonNullable<AnalysisState['analysis']>
   analysisId: string
+  clientId: string
   cost?: string
 }) {
   const [selected, setSelected] = useState<number[]>(
@@ -408,11 +412,20 @@ function AnalysisReport({
               Créer {selected.length} blocage{selected.length > 1 ? 's' : ''}
             </Button>
           ) : (
-            <p className="mt-4 flex items-center gap-2 text-sm text-success">
-              <Check className="size-4" />
-              {created} blocage{created > 1 ? 's' : ''} ajouté
-              {created > 1 ? 's' : ''} au dossier.
-            </p>
+            <div className="mt-4 space-y-2">
+              <p className="flex items-center gap-2 text-sm text-success">
+                <Check className="size-4" />
+                {created} blocage{created > 1 ? 's' : ''} ajouté
+                {created > 1 ? 's' : ''} au dossier.
+              </p>
+              <a
+                href={`/clients/${clientId}/rapport?source=AI`}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              >
+                <FileText className="size-4" />
+                Voir le rapport des blocages issus des conversations
+              </a>
+            </div>
           )}
         </Section>
       ) : null}

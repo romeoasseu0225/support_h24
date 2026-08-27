@@ -1,6 +1,6 @@
 import { requireUser } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { aiAvailable } from '@/lib/ai/client'
+import { aiUsable } from '@/lib/ai/settings'
 import { proactiveDetectionAvailable } from '@/lib/bpay/readonly'
 import { PageHeader } from '@/components/ui'
 import { AlertsPanel } from './alerts-panel'
@@ -50,7 +50,7 @@ export default async function AlertesPage() {
         }))}
         clients={clients}
         detectionReady={proactiveDetectionAvailable()}
-        aiReady={aiAvailable()}
+        aiReady={await aiUsable()}
       />
     </>
   )

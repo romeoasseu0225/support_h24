@@ -19,11 +19,13 @@ function generatePassword(): string {
 }
 
 async function main() {
-  const [emailArg, nameArg, passwordArg] = process.argv.slice(2)
+  const args = process.argv.slice(2).filter((a) => a !== '--super')
+  const superAdmin = process.argv.includes('--super')
+  const [emailArg, nameArg, passwordArg] = args
 
   if (!emailArg) {
     console.error(
-      'Usage : npx tsx scripts/create-admin.ts <email> ["Nom complet"] [mot-de-passe]',
+      'Usage : npx tsx scripts/create-admin.ts <email> ["Nom complet"] [mot-de-passe] [--super]',
     )
     process.exit(1)
   }
@@ -39,12 +41,16 @@ async function main() {
 
   const user = await db.user.upsert({
     where: { email },
-    update: { passwordHash, role: 'ADMIN', isActive: true },
+    update: {
+      passwordHash,
+      role: superAdmin ? 'SUPER_ADMIN' : 'ADMIN',
+      isActive: true,
+    },
     create: {
       email,
       name: nameArg ?? email.split('@')[0]!,
       passwordHash,
-      role: 'ADMIN',
+      role: superAdmin ? 'SUPER_ADMIN' : 'ADMIN',
     },
     select: { email: true, name: true, role: true },
   })

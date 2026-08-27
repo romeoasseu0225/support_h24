@@ -13,7 +13,8 @@ import {
   transcriptStats,
   type AnalysisScope,
 } from '@/lib/whatsapp/parse'
-import { aiAvailable, costUsd, formatCost } from '@/lib/ai/client'
+import { costUsd, formatCost } from '@/lib/ai/client'
+import { aiUnavailableReason, aiUsable } from '@/lib/ai/settings'
 import {
   analyzeConversation,
   type ConversationAnalysis,
@@ -166,7 +167,7 @@ export async function importConversation(
       newMessages: delta.messages.length,
       usefulMessages: stats.kept,
       anchored: delta.anchored,
-      aiReady: aiAvailable(),
+      aiReady: await aiUsable(),
       periodFrom: first.sentAt.toISOString(),
       periodTo: last.sentAt.toISOString(),
       // L'import conserve tout le delta ; le périmètre ne restreint que ce
@@ -190,11 +191,9 @@ export async function runAnalysis(
 ): Promise<AnalysisState> {
   await requireUser()
 
-  if (!aiAvailable()) {
-    return {
-      error:
-        "ANTHROPIC_API_KEY n'est pas renseignée — l'import est conservé, l'analyse reste indisponible.",
-    }
+  const blocked = await aiUnavailableReason()
+  if (blocked) {
+    return { error: `${blocked} L'import, lui, est conservé.` }
   }
 
   const record = await db.whatsappImport.findUnique({
@@ -326,6 +325,9 @@ export async function applyAnalysisBlockers(
       category: blocker.category,
       assigneeId: user.id,
       origin: 'AI' as const,
+      // Rattache le blocage à l'analyse qui l'a fait remonter : c'est ce lien
+      // qui permet ensuite de rapporter ce qu'un import a réellement apporté.
+      analysisId,
       ...(blocker.stillOpen ? {} : { resolvedAt: new Date() }),
     })),
   })

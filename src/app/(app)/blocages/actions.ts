@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireUser } from '@/lib/auth'
-import { aiAvailable, costUsd, formatCost } from '@/lib/ai/client'
+import { costUsd, formatCost } from '@/lib/ai/client'
+import { aiUnavailableReason } from '@/lib/ai/settings'
 import { normalizeCategories } from '@/lib/ai/normalize-categories'
 
 export type NormalizeState = {
@@ -24,12 +25,8 @@ const BATCH_SIZE = 40
 export async function normalizeBlockerCategories(): Promise<NormalizeState> {
   await requireUser()
 
-  if (!aiAvailable()) {
-    return {
-      error:
-        "ANTHROPIC_API_KEY n'est pas renseignée — la normalisation est indisponible.",
-    }
-  }
+  const blocked = await aiUnavailableReason()
+  if (blocked) return { error: blocked }
 
   const pending = await db.blocker.findMany({
     where: { category: { not: null }, canonicalCategory: null },

@@ -3,13 +3,14 @@ import { ArrowRight, CheckCircle2, ShieldAlert, Users } from 'lucide-react'
 import { requireUser } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { listClients, portfolioStats } from '@/lib/queries'
-import { PIPELINE_STAGES, STAGE_LABELS } from '@/lib/constants'
+import { PIPELINE_STAGES, STAGE_LABELS, roleAtLeast } from '@/lib/constants'
 import { plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, CardHeader, EmptyState, PageHeader } from '@/components/ui'
 import { TaskRow } from '@/components/task-row'
 
 export default async function DashboardPage() {
   const user = await requireUser()
+  const isAdmin = roleAtLeast(user.role, 'ADMIN')
 
   const [stats, clients, tasks] = await Promise.all([
     portfolioStats(),
@@ -17,7 +18,7 @@ export default async function DashboardPage() {
     db.followUpTask.findMany({
       where: {
         status: { in: ['OPEN', 'ESCALATED'] },
-        ...(user.role === 'ADMIN' ? {} : { assigneeId: user.id }),
+        ...(isAdmin ? {} : { assigneeId: user.id }),
       },
       orderBy: [{ status: 'desc' }, { dueAt: 'asc' }],
       take: 8,
@@ -78,7 +79,7 @@ export default async function DashboardPage() {
           <CardHeader
             title="Relances à traiter"
             description={
-              user.role === 'ADMIN'
+              isAdmin
                 ? "Toutes les relances ouvertes de l'équipe."
                 : 'Les clients qui vous sont assignés et qui attendent.'
             }

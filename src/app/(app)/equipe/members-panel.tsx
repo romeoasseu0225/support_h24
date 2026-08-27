@@ -10,7 +10,7 @@ import {
   UserPlus,
   UserX,
 } from 'lucide-react'
-import { ROLE_LABELS } from '@/lib/constants'
+import { ROLE_LABELS, roleAtLeast } from '@/lib/constants'
 import { formatDate, initials } from '@/lib/utils'
 import {
   Badge,
@@ -212,7 +212,7 @@ export function MembersPanel({
                         })
                       }}
                     />
-                    {user.role === 'ADMIN' && !user.slackUserId ? (
+                    {roleAtLeast(user.role, 'ADMIN') && !user.slackUserId ? (
                       <span className="mt-1 block text-xs text-warn">
                         Non mentionné dans les alertes
                       </span>

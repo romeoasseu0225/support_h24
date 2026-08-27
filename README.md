@@ -1,39 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SupportH24
 
-## Getting Started
+Suivi des intégrations clients et partenaires BPay : avancement, blocages,
+satisfaction, relances et détection proactive d'anomalies de transactions.
 
-First, run the development server:
+## Démarrer
 
 ```bash
+npm install
+cp .env.example .env   # puis renseigner les valeurs
+npm run db:push        # créer les tables
+npm run seed           # jalons, délais de relance, compte admin
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+L'application écoute sur http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Commandes utiles
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Commande | Rôle |
+|---|---|
+| `npm run check` | Toute la suite de vérifications |
+| `npm run check:ai` | Valide la clé Anthropic (appel payant, ~0,03 $) |
+| `npm run admin -- <email> "<nom>"` | Crée un admin ou réinitialise son mot de passe |
+| `npm run scan` | Balayage manuel des anomalies du jour |
+| `npm run slack:configure -- <url>` | Branche un canal Slack |
+| `npm run db:status` | Tables et volumétrie |
+| `npm run db:connections` | État des connexions MySQL |
 
-## Learn More
+## Secrets
 
-To learn more about Next.js, take a look at the following resources:
+Tout vit dans `.env`, jamais versionné. **Ne mettez aucun mot de passe dans
+ce fichier README** : il est suivi par git et parti sur GitLab.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Bases de données
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-  E-mail       cherubin0225@gmail.com
-  Mot de passe XIByTP5oiy42qs1Fgqa2
-  Rôle         Administrateur
+- `support_management_db` — propriété de cette application, gérée par Prisma.
+- `bpay_bd` — base métier, accédée **en lecture seule** pour la détection
+  proactive. Aucun schéma Prisma ne la décrit : elle ne peut pas être migrée
+  depuis ce projet.

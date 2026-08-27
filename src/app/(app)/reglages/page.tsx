@@ -7,15 +7,18 @@ import {
 } from '@/lib/channels/slack'
 import { PageHeader } from '@/components/ui'
 import { SlackSettings } from './slack-settings'
+import { AiSettings } from './ai-settings'
+import { getAiStatus } from '@/lib/ai/settings'
 
 export const metadata = { title: 'Réglages — SupportH24' }
 
 export default async function ReglagesPage() {
-  await requireRole('ADMIN')
+  const admin = await requireRole('ADMIN')
 
-  const connection = await db.channelConnection.findUnique({
-    where: { type: 'SLACK' },
-  })
+  const [connection, ai] = await Promise.all([
+    db.channelConnection.findUnique({ where: { type: 'SLACK' } }),
+    getAiStatus(),
+  ])
 
   const config = (connection?.config ?? null) as SlackConfig | null
 
@@ -39,6 +42,16 @@ export default async function ReglagesPage() {
         title="Réglages"
         description="Canaux externes et paramètres de l'espace de travail."
       />
+
+      <AiSettings
+        keyPresent={ai.keyPresent}
+        enabled={ai.enabled}
+        canToggle={admin.role === 'SUPER_ADMIN'}
+        updatedAt={ai.updatedAt}
+        updatedBy={ai.updatedBy}
+      />
+
+      <div className="mt-5" />
 
       <SlackSettings
         connected={Boolean(connection)}
