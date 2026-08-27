@@ -9,6 +9,7 @@ import {
 import { initials, plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui'
 import { ClientFilters } from './client-filters'
+import { SyncButton } from './sync-button'
 
 export const metadata = { title: 'Clients — SupportH24' }
 
@@ -30,15 +31,25 @@ export default async function ClientsPage({
         title="Clients et partenaires"
         description={`${clients.length} ${plural(clients.length, 'dossier')} suivi${clients.length > 1 ? 's' : ''}`}
         action={
-          <Link
-            href="/clients/nouveau"
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
-          >
-            <Plus className="size-4" />
-            Nouveau client
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <SyncButton />
+            <Link
+              href="/clients/nouveau"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
+            >
+              <Plus className="size-4" />
+              Nouveau client
+            </Link>
+          </div>
         }
       />
+
+      <p className="mb-4 text-sm text-muted">
+        « Mise à jour des clients » importe les marchands de la base métier.
+        Créez un dossier à la main pour un prospect qui n&apos;a pas encore de
+        compte marchand — en phase de découverte de la documentation ou de
+        tests d&apos;API, par exemple.
+      </p>
 
       <ClientFilters query={query} stage={stage} />
 

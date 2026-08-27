@@ -65,6 +65,7 @@ async function main() {
     '/blocages',
     '/equipe',
     '/equipe?onglet=groupes',
+    '/profil',
     '/reglages',
   ]
   let failures = 0

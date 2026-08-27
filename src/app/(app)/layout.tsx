@@ -35,6 +35,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     { href: '/clients', label: 'Clients', icon: 'clients' },
     { href: '/alertes', label: 'Alertes', icon: 'alertes', badge: openAlerts },
     { href: '/blocages', label: 'Blocages', icon: 'blocages' },
+    { href: '/profil', label: 'Mon compte', icon: 'profil' },
   ]
 
   if (isAdmin) {

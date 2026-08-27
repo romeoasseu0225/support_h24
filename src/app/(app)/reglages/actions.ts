@@ -12,6 +12,12 @@ import {
 } from '@/lib/channels/slack'
 import { sendSlackTest } from '@/lib/notify'
 import { setAiEnabled } from '@/lib/ai/settings'
+import {
+  resolveRecipients,
+  sendEmail,
+  verifySmtp,
+  type EmailConfig,
+} from '@/lib/channels/email'
 
 export type SettingsState = { error?: string; success?: string }
 
@@ -181,6 +187,162 @@ export async function toggleAi(enabled: boolean): Promise<SettingsState> {
       ? "Analyse IA réactivée pour l'ensemble de l'équipe."
       : "Analyse IA désactivée : plus aucun appel au modèle ne sera émis.",
   }
+}
+
+// ------------------------------------------------------------------- SMTP
+
+const emailSchema = z.object({
+  host: z.string().trim().min(1, 'Serveur SMTP requis'),
+  port: z.coerce.number().int().min(1).max(65535),
+  secure: z.string().optional(),
+  user: z.string().trim(),
+  // Vide = on conserve le mot de passe déjà enregistré.
+  password: z.string(),
+  fromName: z.string().trim().min(1, "Nom d'expéditeur requis"),
+  fromAddress: z.email("Adresse d'expédition invalide"),
+  recipients: z.string().trim(),
+  newFollowUps: z.string().optional(),
+  escalations: z.string().optional(),
+  criticalBlockers: z.string().optional(),
+  proactiveAlerts: z.string().optional(),
+  enabled: z.string().optional(),
+})
+
+export async function saveEmailSettings(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  await requireRole('ADMIN')
+
+  const parsed = emailSchema.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Champs invalides' }
+  }
+  const data = parsed.data
+
+  const existing = await db.channelConnection.findUnique({
+    where: { type: 'EMAIL' },
+  })
+
+  let password = data.password
+  if (!password) {
+    if (!existing) return { error: 'Renseignez le mot de passe SMTP.' }
+    try {
+      password = (
+        JSON.parse(decryptSecret(existing.credentials)) as { password: string }
+      ).password
+    } catch {
+      return {
+        error:
+          "Le mot de passe enregistré est illisible — ENCRYPTION_KEY a peut-être changé. Saisissez-le à nouveau.",
+      }
+    }
+  }
+
+  const recipients = data.recipients
+    .split(/[,;\s]+/)
+    .map((address) => address.trim())
+    .filter(Boolean)
+
+  const invalid = recipients.find((address) => !address.includes('@'))
+  if (invalid) {
+    return { error: `Destinataire invalide : ${invalid}` }
+  }
+
+  const settings = {
+    host: data.host,
+    port: data.port,
+    secure: data.secure === 'on',
+    user: data.user,
+    password,
+    fromName: data.fromName,
+    fromAddress: data.fromAddress,
+    recipients,
+  }
+
+  // On n'enregistre jamais des paramètres SMTP sans les avoir éprouvés :
+  // verify() authentifie sans envoyer de message, donc sans polluer de boîte.
+  const check = await verifySmtp(settings)
+  if (!check.ok) return { error: check.error }
+
+  const enabled = data.enabled === 'on'
+  const config: EmailConfig = {
+    host: settings.host,
+    port: settings.port,
+    secure: settings.secure,
+    user: settings.user,
+    fromName: settings.fromName,
+    fromAddress: settings.fromAddress,
+    recipients,
+    alerts: {
+      newFollowUps: data.newFollowUps === 'on',
+      escalations: data.escalations === 'on',
+      criticalBlockers: data.criticalBlockers === 'on',
+      proactiveAlerts: data.proactiveAlerts === 'on',
+    },
+  }
+
+  await db.channelConnection.upsert({
+    where: { type: 'EMAIL' },
+    update: {
+      credentials: encryptSecret(JSON.stringify({ password })),
+      config: config as never,
+      status: enabled ? 'ACTIVE' : 'DISABLED',
+      lastError: null,
+    },
+    create: {
+      type: 'EMAIL',
+      credentials: encryptSecret(JSON.stringify({ password })),
+      config: config as never,
+      status: enabled ? 'ACTIVE' : 'DISABLED',
+    },
+  })
+
+  revalidatePath('/reglages')
+  return {
+    success: enabled
+      ? `Connexion SMTP validée sur ${settings.host}. Les envois sont actifs.`
+      : `Connexion SMTP validée, envois désactivés.`,
+  }
+}
+
+export async function testEmail(): Promise<SettingsState> {
+  const user = await requireRole('ADMIN')
+
+  const connection = await db.channelConnection.findUnique({
+    where: { type: 'EMAIL' },
+  })
+  if (!connection || connection.status !== 'ACTIVE') {
+    return { error: 'Activez d’abord les envois, puis réessayez.' }
+  }
+
+  const config = connection.config as unknown as EmailConfig
+  const recipients = await resolveRecipients(config)
+
+  const sent = await sendEmail({
+    subject: 'SupportH24 — message de test',
+    text: `Bonjour,\n\nSupportH24 est correctement relié à ce serveur SMTP.\nTest déclenché par ${user.email}.`,
+    html: `<p>Bonjour,</p><p><strong>SupportH24</strong> est correctement relié à ce serveur SMTP.</p><p style="color:#667085;font-size:13px">Test déclenché par ${user.email}.</p>`,
+  })
+
+  if (!sent) {
+    const fresh = await db.channelConnection.findUnique({
+      where: { type: 'EMAIL' },
+      select: { lastError: true },
+    })
+    return { error: fresh?.lastError ?? 'Envoi impossible.' }
+  }
+
+  revalidatePath('/reglages')
+  return {
+    success: `Message envoyé à ${recipients.length} destinataire(s).`,
+  }
+}
+
+export async function disconnectEmail(): Promise<void> {
+  await requireRole('ADMIN')
+  await db.channelConnection.deleteMany({ where: { type: 'EMAIL' } })
+  revalidatePath('/reglages')
 }
 
 export async function disconnectSlack(): Promise<void> {

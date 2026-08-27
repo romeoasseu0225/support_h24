@@ -10,6 +10,7 @@ import {
   BellRing,
   Users,
   RadioTower,
+  UserCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -20,6 +21,7 @@ const ICONS = {
   blocages: ShieldAlert,
   alertes: RadioTower,
   equipe: Users,
+  profil: UserCircle,
   reglages: Settings,
 } as const
 

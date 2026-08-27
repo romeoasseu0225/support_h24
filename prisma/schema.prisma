@@ -38,6 +38,7 @@ model User {
   tasks            FollowUpTask[]   @relation("TaskAssignee")
   escalatedTasks   FollowUpTask[]   @relation("TaskEscalatedTo")
   imports          WhatsappImport[]
+  pushSubscriptions PushSubscription[]
   activity         ActivityLog[]
 }
 
@@ -418,6 +419,7 @@ model ActivityLog {
 
 enum ChannelType {
   SLACK
+  EMAIL
   MESSENGER
 }
 
@@ -452,6 +454,26 @@ model ChannelConnection {
   lastUsedAt DateTime?
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
+}
+
+/// Abonnement Web Push d'un navigateur. Un même utilisateur en a un par
+/// appareil et par navigateur : il faut donc les traiter en lot.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  /// Point de terminaison fourni par le navigateur — identifie l'abonnement.
+  endpoint  String   @unique @db.VarChar(512)
+  p256dh    String
+  auth      String
+  userAgent String?  @db.Text
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+  /// Renseigné quand le navigateur signale un abonnement caduc (404/410).
+  expiredAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // ------------------------------------------------------- Groupes d'utilisateurs

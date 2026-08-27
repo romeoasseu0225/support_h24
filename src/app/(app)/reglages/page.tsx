@@ -8,6 +8,9 @@ import {
 import { PageHeader } from '@/components/ui'
 import { SlackSettings } from './slack-settings'
 import { AiSettings } from './ai-settings'
+import { EmailSettings } from './email-settings'
+import type { EmailConfig } from '@/lib/channels/email'
+import { DEFAULT_EMAIL_PREFS } from '@/lib/channels/email'
 import { getAiStatus } from '@/lib/ai/settings'
 
 export const metadata = { title: 'Réglages — SupportH24' }
@@ -15,8 +18,9 @@ export const metadata = { title: 'Réglages — SupportH24' }
 export default async function ReglagesPage() {
   const admin = await requireRole('ADMIN')
 
-  const [connection, ai] = await Promise.all([
+  const [connection, mail, ai] = await Promise.all([
     db.channelConnection.findUnique({ where: { type: 'SLACK' } }),
+    db.channelConnection.findUnique({ where: { type: 'EMAIL' } }),
     getAiStatus(),
   ])
 
@@ -36,11 +40,24 @@ export default async function ReglagesPage() {
     }
   }
 
+  const mailConfig = (mail?.config ?? null) as EmailConfig | null
+  let mailPasswordSet = false
+  if (mail) {
+    try {
+      mailPasswordSet = Boolean(
+        (JSON.parse(decryptSecret(mail.credentials)) as { password?: string })
+          .password,
+      )
+    } catch {
+      mailPasswordSet = false
+    }
+  }
+
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader
         title="Réglages"
-        description="Canaux externes et paramètres de l'espace de travail."
+        description="Canaux de notification et paramètres de l'espace de travail."
       />
 
       <AiSettings
@@ -51,7 +68,21 @@ export default async function ReglagesPage() {
         updatedBy={ai.updatedBy}
       />
 
-      <div className="mt-5" />
+      <EmailSettings
+        connected={Boolean(mail)}
+        active={mail?.status === 'ACTIVE'}
+        host={mailConfig?.host ?? ''}
+        port={mailConfig?.port ?? 587}
+        secure={mailConfig?.secure ?? false}
+        user={mailConfig?.user ?? ''}
+        passwordSet={mailPasswordSet}
+        fromName={mailConfig?.fromName ?? 'SupportH24'}
+        fromAddress={mailConfig?.fromAddress ?? ''}
+        recipients={mailConfig?.recipients ?? []}
+        alerts={mailConfig?.alerts ?? DEFAULT_EMAIL_PREFS}
+        lastError={mail?.lastError ?? null}
+        lastUsedAt={mail?.lastUsedAt ?? null}
+      />
 
       <SlackSettings
         connected={Boolean(connection)}

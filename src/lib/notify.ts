@@ -1,4 +1,5 @@
 import { db } from './db'
+import { dispatch } from './dispatch'
 import {
   buildMention,
   getSlackConfig,
@@ -83,7 +84,21 @@ export async function notifyNewFollowUps(
     ],
   })
 
-  await postToSlack(title, blocks)
+  await Promise.all([
+    postToSlack(title, blocks),
+    dispatch(
+      {
+        title,
+        emoji: '⏰',
+        lines: clients.map((c) => `${c.name} — ${c.detail}`),
+        context:
+          'Une relance ne se ferme qu’en enregistrant un contact réel avec le client.',
+        url: appUrl('/relances'),
+        tag: 'relances',
+      },
+      'newFollowUps',
+    ),
+  ])
 }
 
 export async function notifyEscalations(
@@ -97,6 +112,19 @@ export async function notifyEscalations(
     count === 1
       ? '1 relance escaladée'
       : `${count} relances escaladées`
+
+  await dispatch(
+    {
+      title,
+      emoji: '🚨',
+      lines: clients.map((c) => `${c.name} — ${c.detail}`),
+      context:
+        'Sans contact enregistré depuis le délai imparti, la relance est remontée au responsable support.',
+      url: appUrl('/relances'),
+      tag: 'escalades',
+    },
+    'escalations',
+  )
 
   await postToSlack(title, [
     {
@@ -131,6 +159,17 @@ export async function notifyCriticalBlocker(blocker: {
   clientName: string
   side: string
 }): Promise<void> {
+  await dispatch(
+    {
+      title: `Blocage critique — ${blocker.clientName}`,
+      emoji: '🛑',
+      lines: [blocker.title, `${blocker.clientName} · ${blocker.side}`],
+      url: appUrl(`/clients/${blocker.clientId}`),
+      tag: 'blocages',
+    },
+    'criticalBlockers',
+  )
+
   if (!(await slackAlertsEnabled('criticalBlockers'))) return
 
   await postToSlack(`Blocage critique — ${blocker.clientName}`, [
@@ -171,6 +210,28 @@ export async function notifyProactiveAlerts(
   alerts: ProactiveAlertNotice[],
 ): Promise<boolean> {
   if (alerts.length === 0) return false
+
+  // L'e-mail et le push partent quel que soit l'état de Slack : ce sont des
+  // canaux indépendants, et couper l'un ne doit pas faire taire les autres.
+  await dispatch(
+    {
+      title:
+        alerts.length === 1
+          ? '1 anomalie détectée sur les transactions du jour'
+          : `${alerts.length} anomalies détectées sur les transactions du jour`,
+      emoji: '📉',
+      lines: alerts.map(
+        (alert) =>
+          `${alert.clientName ?? alert.merchantName ?? 'Tous marchands'} — ${alert.title}`,
+      ),
+      context:
+        'Détecté sur les transactions du jour, avant toute réclamation client.',
+      url: appUrl('/alertes'),
+      tag: 'anomalies',
+    },
+    'proactiveAlerts',
+  )
+
   if (!(await slackAlertsEnabled('proactiveAlerts'))) return false
 
   const config = await getSlackConfig()

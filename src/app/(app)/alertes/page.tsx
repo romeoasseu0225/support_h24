@@ -4,6 +4,7 @@ import { aiUsable } from '@/lib/ai/settings'
 import { proactiveDetectionAvailable } from '@/lib/bpay/readonly'
 import { PageHeader } from '@/components/ui'
 import { AlertsPanel } from './alerts-panel'
+import { LiveBanner } from './live-banner'
 
 export const metadata = { title: 'Alertes — SupportH24' }
 
@@ -34,6 +35,8 @@ export default async function AlertesPage() {
         title="Détection proactive"
         description="Anomalies relevées sur les transactions du jour, avant toute réclamation client."
       />
+
+      <LiveBanner />
 
       <AlertsPanel
         alerts={alerts.map((alert) => ({
