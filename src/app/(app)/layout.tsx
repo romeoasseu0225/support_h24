@@ -36,9 +36,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     { href: '/alertes', label: 'Alertes', icon: 'alertes', badge: openAlerts },
     { href: '/blocages', label: 'Blocages', icon: 'blocages' },
     { href: '/profil', label: 'Mon compte', icon: 'profil' },
+    // Ouvert à tous les rôles : c'est un support de formation, le réserver aux
+    // administrateurs reviendrait à le cacher à ceux qu'il forme.
+    { href: '/guide', label: 'Guide', icon: 'guide' },
   ]
 
   if (isAdmin) {
+    items.push({ href: '/rentabilite', label: 'Rentabilité', icon: 'rentabilite' })
     items.push({ href: '/equipe', label: 'Équipe', icon: 'equipe' })
     items.push({ href: '/reglages', label: 'Réglages', icon: 'reglages' })
   }

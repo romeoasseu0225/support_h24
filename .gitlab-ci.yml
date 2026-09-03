@@ -1,0 +1,113 @@
+# Pipeline SupportH24
+#
+# Trois étages, et une règle qui explique leur découpage : rien de ce qui
+# touche la base de production ou envoie un message ne tourne automatiquement.
+#
+# ┌ verifier   typage, lint          — hors ligne, sur chaque poussée
+# ├ construire compilation Next      — hors ligne, sur chaque poussée
+# └ migrer     prisma migrate deploy — MANUEL, branche par défaut seulement
+#
+# ------------------------------------------------------------------ Variables
+#
+# À définir dans Settings → CI/CD → Variables, en « masked » et « protected » :
+#
+#   DATABASE_URL   base support_management_db (étage « migrer » uniquement)
+#
+# Les autres secrets de l'application (ANTHROPIC_API_KEY, SESSION_SECRET,
+# ENCRYPTION_KEY, VAPID_*, CRON_SECRET, BPAY_DB_NAME) appartiennent au serveur
+# qui exécute l'application, pas au pipeline : la compilation n'en a pas besoin.
+
+default:
+  image: node:20-alpine
+  # `npm ci` réinstalle tout à chaque fois ; le cache évite d'y passer
+  # deux minutes par étage.
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  before_script:
+    - npm ci --cache .npm --prefer-offline
+    # Le client Prisma est généré, pas versionné : sans cette étape, le typage
+    # échoue sur les modèles.
+    - npx prisma generate
+
+stages:
+  - verifier
+  - construire
+  - migrer
+
+# --------------------------------------------------------------------- Vérifier
+
+verifier:
+  stage: verifier
+  interruptible: true
+  script:
+    - npm run typecheck
+    - npm run lint
+  # ATTENTION : ne jamais mettre `npm run check` ici. Cette suite n'est pas
+  # inerte — elle lit la base métier de production, écrit des alertes, crée
+  # puis supprime des comptes de test, et `check:webhook` PUBLIE réellement
+  # dans Slack pour valider une URL. Elle se lance à la main, en connaissance
+  # de cause.
+
+guide-pdf:
+  stage: verifier
+  interruptible: true
+  # Le PDF de formation est régénéré à chaque poussée et proposé au
+  # téléchargement : c'est ce qui garantit qu'il ne prend jamais de retard sur
+  # le contenu de l'écran, les deux venant du même fichier source.
+  image: node:20
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq chromium
+    - npm ci --cache .npm --prefer-offline
+  script:
+    - CHROME_PATH=$(which chromium) npm run guide:pdf
+  artifacts:
+    name: guide-supporth24
+    paths:
+      - public/guide-supporth24.pdf
+    expire_in: 30 days
+  rules:
+    # Seulement quand le contenu ou le générateur ont bougé.
+    - changes:
+        - src/lib/guide/**/*
+        - scripts/build-guide-pdf.ts
+    - when: manual
+      allow_failure: true
+
+# ------------------------------------------------------------------ Construire
+
+construire:
+  stage: construire
+  interruptible: true
+  script:
+    - npm run build
+  artifacts:
+    paths:
+      - .next/
+    expire_in: 1 day
+
+# ---------------------------------------------------------------------- Migrer
+
+# `prisma migrate deploy` n'invente rien : il applique, dans l'ordre, les
+# fichiers SQL présents dans prisma/migrations — ceux qui ont été relus en
+# revue. Il ne compare pas le schéma à la base et ne propose jamais de
+# supprimer une colonne de lui-même. C'est ce qui le distingue de `db push`,
+# qui doit rester un outil de prototypage local.
+#
+# Manuel malgré cela : une migration reste le moment où l'on peut perdre des
+# données, et personne ne devrait la déclencher sans l'avoir décidé.
+migrer:
+  stage: migrer
+  environment:
+    name: production
+  script:
+    - npx prisma migrate status
+    - npx prisma migrate deploy
+  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  # Deux pipelines qui migreraient en même temps se marcheraient dessus.
+  resource_group: migrations-production

@@ -10,12 +10,15 @@
     "typecheck": "tsc --noEmit",
     "seed": "tsx prisma/seed.ts",
     "smoke": "tsx scripts/smoke.ts",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:migrate:status": "prisma migrate status",
     "db:push": "prisma db push",
     "check:slack": "tsx scripts/check-slack.ts",
     "db:status": "tsx scripts/db-status.ts",
     "check:whatsapp": "tsx scripts/check-whatsapp.ts",
     "check:import": "tsx scripts/check-import.ts",
-    "check": "npm run typecheck && npm run check:whatsapp && npm run check:webhook && npm run check:slack && npm run check:import && npm run check:groups && npm run check:detectors && npm run check:proactive && npm run check:alerting && npm run check:ai-toggle && npm run check:rapport && npm run check:notify-pure && npm run check:notify && npm run check:realtime && npm run check:sync && npm run check:pagination && npm run check:navigation && npm run smoke",
+    "check": "npm run typecheck && npm run check:whatsapp && npm run check:webhook && npm run check:slack && npm run check:import && npm run check:groups && npm run check:detectors && npm run check:proactive && npm run check:alerting && npm run check:ai-toggle && npm run check:rapport && npm run check:notify-pure && npm run check:notify && npm run check:realtime && npm run check:sync && npm run check:pagination && npm run check:navigation && npm run check:rentabilite && npm run smoke",
     "db:connections": "tsx scripts/db-connections.ts",
     "admin": "tsx scripts/create-admin.ts",
     "check:groups": "tsx scripts/check-groups.ts",
@@ -35,7 +38,10 @@
     "check:notify-pure": "tsx scripts/check-notify-pure.ts",
     "check:realtime": "tsx scripts/check-realtime.ts",
     "check:sync": "tsx scripts/check-sync.ts",
-    "check:pagination": "tsx scripts/check-pagination.ts"
+    "check:pagination": "tsx scripts/check-pagination.ts",
+    "check:rentabilite": "tsx scripts/check-rentabilite.ts",
+    "rentabilite:backfill": "tsx scripts/backfill-rentabilite.ts",
+    "guide:pdf": "tsx scripts/build-guide-pdf.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.120.0",

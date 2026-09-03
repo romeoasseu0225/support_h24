@@ -69,6 +69,10 @@ async function main() {
       superHome.html.includes('/equipe'),
     )
     check(
+      'Super admin — l’onglet Rentabilité est visible',
+      superHome.html.includes('/rentabilite'),
+    )
+    check(
       'Super admin — voit les relances de toute l’équipe',
       superHome.html.includes("Toutes les relances ouvertes de l'équipe"),
     )
@@ -128,6 +132,16 @@ async function main() {
       !supportHome.html.includes('/equipe'),
     )
     check(
+      'Support — aucun onglet Rentabilité',
+      !supportHome.html.includes('/rentabilite'),
+    )
+    // Le guide, lui, est ouvert à tous : le réserver aux administrateurs
+    // reviendrait à le cacher à ceux qu'il forme.
+    check(
+      'Support — l’onglet Guide reste accessible',
+      supportHome.html.includes('/guide'),
+    )
+    check(
       'Support — ne voit que ses propres relances',
       supportHome.html.includes('Les clients qui vous sont assignés'),
     )
@@ -137,6 +151,15 @@ async function main() {
       'Support — la page Réglages lui est fermée',
       supportSettings.status === 307 || supportSettings.status === 302,
       String(supportSettings.status),
+    )
+
+    // Masquer l'onglet ne protège rien : l'URL reste devinable, et l'écran
+    // expose les marges de BPay et les taux reversés aux fournisseurs.
+    const supportMargins = await get('/rentabilite', supportCookie)
+    check(
+      'Support — la page Rentabilité lui est fermée, URL comprise',
+      supportMargins.status === 307 || supportMargins.status === 302,
+      String(supportMargins.status),
     )
   } finally {
     await db.session.deleteMany({ where: { userAgent: 'nav-test' } })

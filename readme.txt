@@ -8,6 +8,9 @@ satisfaction, relances et détection proactive d'anomalies de transactions.
 Toutes les commandes se lancent depuis le dossier du projet :
   cd "D:/Work/htdocs/Nouveau dossier (5)/bpay-support"
 
+Ce fichier est SUIVI PAR GIT et part sur GitLab : n'y recopiez jamais la
+sortie de `npm run admin`, elle contient un mot de passe en clair.
+
 --------------------------------------------------------------------------------
 COMPTES ET RÔLES
 --------------------------------------------------------------------------------
@@ -67,7 +70,7 @@ VÉRIFICATIONS
 
 Vérifications ciblées : check:whatsapp, check:webhook, check:slack,
 check:import, check:groups, check:detectors, check:proactive, check:alerting,
-check:ai-toggle, check:rapport, smoke
+check:ai-toggle, check:rapport, check:rentabilite, smoke
 
 
 --------------------------------------------------------------------------------
@@ -87,6 +90,127 @@ Balayage automatique — la route est protégée par CRON_SECRET (dans .env) :
     "curl -X POST -H \"Authorization: Bearer <CRON_SECRET>\" http://localhost:3000/api/cron/scan"
 
 La détection ne porte que sur les transactions du jour (created_at >= CURDATE()).
+
+
+--------------------------------------------------------------------------------
+RENTABILITÉ
+--------------------------------------------------------------------------------
+
+Onglet « Rentabilité » : une balance financière. Compte de résultat consolidé,
+puis la balance ligne à ligne, marchand par marchand, avec pour ceux qui sont
+déficitaires les raisons chiffrées.
+
+RÉSERVÉ AUX ADMINISTRATEURS (ADMIN et SUPER_ADMIN). L'écran montre les marges
+de BPay et les taux reversés à ses agrégateurs, pas seulement l'activité d'un
+client. La page refuse l'accès elle-même : masquer l'onglet ne suffirait pas,
+l'URL reste devinable.
+
+  npm run check:rentabilite         périodes + modèle + balance réelle
+  npm run rentabilite:backfill -- 24  reprendre 24 mois d'historique
+
+À INSTALLER UNE FOIS
+
+  npm run rentabilite:backfill -- 24
+
+Sans cette reprise, l'écran est vide et le dit. L'opération dure environ trois
+minutes et n'est à refaire que pour remonter plus loin dans le temps.
+
+CE QUE MESURE L'ÉCRAN
+
+Il n'y a pas de produit vendu ici, seulement des TRANSACTIONS sur lesquelles
+BPay prélève une commission. Tout le vocabulaire de l'écran part de là.
+
+Attention à `transactions.fraistransaction` : malgré son nom, ce n'est pas un
+montant mais un TAUX EN POURCENTAGE (1,6 · 1,9 · 3,2 …). La commission vaut
+donc `transacmontant × fraistransaction / 100`.
+
+Le compte de résultat :
+
+  Commissions sur transactions   prélevées sur les transactions abouties
+  − Coût des agrégateurs         reversé à intouch, pixel et les autres
+  = Marge brute
+  − Charges de support           effort consommé dans SupportH24, valorisé
+  = Bénéfice net                 le classement se fait sur cette ligne
+
+Conventions comptables : montants négatifs entre parenthèses et en rouge,
+filet simple au-dessus d'un sous-total, filet double au-dessus du résultat.
+
+Les taux agrégateurs viennent du dernier relevé de
+`provider_balance_snapshots` (aujourd'hui : intouch et pixel, soit environ
+80 % du montant encaissé). Le reste est estimé au taux réglable à l'écran, et
+la part non couverte est affichée. Les charges de structure de BPay
+— infrastructure, licences, impayés — ne sont pas dans la base et n'entrent
+donc pas dans ces marges.
+
+Les charges de support comptent les échanges, blocages, relances et alertes de
+la période, en « unités d'effort » (une unité ≈ une demi-heure). Le prix de
+l'unité se règle depuis le bouton « Hypothèses » : la balance se rejoue
+immédiatement, sans recharger la page. Tant que l'équipe ne consigne pas ses
+échanges, cette ligne reste proche de zéro — c'est un manque de données, pas
+une absence de coût.
+
+Une entreprise ayant plusieurs comptes marchands (un par pays) pour un seul
+dossier, la charge du dossier est répartie au prorata des transactions plutôt
+que comptée en entier sur chaque compte.
+
+EXERCICES : JOUR, SEMAINE, MOIS, ANNÉE
+
+Les flèches feuillettent les périodes. Chaque période est comparée à celle qui
+la précède. Pour une période EN COURS, la comparaison ne porte que sur le même
+nombre de jours écoulés : sans cela, un mois entamé de trois jours se
+comparerait à un mois complet et tous les débuts de mois ressembleraient à un
+effondrement.
+
+POURQUOI UN AGRÉGAT QUOTIDIEN LOCAL
+
+Agréger `transactions` à la volée coûte ~3 s sur trente jours, ~7 s sur
+soixante, et dépasse le plafond d'exécution de 15 s au-delà de quatre-vingt-dix.
+Une année en lecture directe était donc impossible.
+
+Les journées sont recopiées une fois dans la table `MerchantDaily` de NOTRE
+base. Une journée close ne changeant plus, elle se calcule une seule fois et se
+relit ensuite en quelques millisecondes. Seuls les deux derniers jours sont
+resynchronisés, et uniquement quand la période affichée les contient :
+feuilleter un mois de l'an dernier ne touche pas la production.
+
+Le coût agrégateur n'est PAS figé dans cette table : il se recalcule à la
+lecture avec les taux du moment. Le figer le rendrait faux dès la première
+renégociation.
+
+PIÈGE CONNU
+
+`marchands.service_status` ressemble à un indicateur d'activité mais n'en est
+pas un : les 25 marchands qui produisent réellement du trafic sont TOUS à 0,
+et aucun compte à 1 n'a la moindre transaction. Seul `freezes` indique un
+compte gelé. S'y fier signalait tout le portefeuille comme coupé.
+
+
+--------------------------------------------------------------------------------
+GUIDE DE FORMATION
+--------------------------------------------------------------------------------
+
+Onglet « Guide » : le support de formation complet, ouvert à TOUS LES RÔLES —
+y compris VIEWER. Le réserver aux administrateurs reviendrait à le cacher à
+ceux qu'il forme.
+
+Sommaire latéral avec suivi de lecture, recherche plein texte, blocs
+dépliables, et cases à cocher dont la progression reste dans le navigateur du
+lecteur (rien ne remonte, personne n'est noté).
+
+Pour produire le PDF distribuable :
+
+  npm run guide:pdf                       public/guide-supporth24.pdf
+  npm run guide:pdf -- chemin/vers.pdf    autre destination
+
+La conversion passe par Chrome en mode sans interface, déjà présent sur les
+postes ; aucune dépendance PDF n'est installée. Si Chrome n'est pas trouvé,
+renseignez CHROME_PATH, ou ouvrez le .html produit à côté et imprimez-le
+(Ctrl+P) — la mise en page A4 est déjà prête.
+
+Le contenu du PDF et celui de l'écran viennent du MÊME fichier
+(src/lib/guide/content.ts). Deux rédactions séparées auraient divergé dès la
+première correction, et c'est le PDF — distribué, imprimé — qui aurait survécu
+à l'erreur. Corrigez le contenu à un seul endroit, puis régénérez.
 
 
 --------------------------------------------------------------------------------
@@ -112,9 +236,35 @@ permet de choisir le canal depuis les Réglages.
 BASES DE DONNÉES
 --------------------------------------------------------------------------------
 
-  npm run db:push         appliquer le schéma Prisma
+  npm run db:migrate      créer une migration après un changement de schéma
+  npm run db:deploy       appliquer les migrations (prod, CI)
+  npm run db:migrate:status  ce qui est appliqué et ce qui reste
   npm run db:status       tables et volumétrie
   npm run db:connections  état des connexions MySQL
+
+CHANGER LE SCHÉMA : LA SEULE PROCÉDURE
+
+  1. modifier prisma/schema.prisma
+  2. npm run db:migrate -- --name ce_que_ca_fait
+  3. RELIRE le SQL généré dans prisma/migrations/<horodatage>_ce_que_ca_fait/
+  4. committer le schéma ET la migration ensemble
+  5. en production : npm run db:deploy (ou l'étage « migrer » du pipeline)
+
+`migrate deploy` n'invente rien : il applique, dans l'ordre, les fichiers SQL
+déjà relus en revue. Il ne compare pas le schéma à la base et ne proposera
+jamais de supprimer une colonne de lui-même.
+
+  npm run db:push         PROTOTYPAGE LOCAL UNIQUEMENT
+
+`db push` fait l'inverse : il compare le schéma à la base et la réaligne, sans
+laisser de trace. Un champ retiré du schéma par erreur devient une colonne
+supprimée — et il n'y a aucun fichier à relire pour s'en apercevoir. Il n'est
+DANS AUCUN pipeline, et ne doit jamais y entrer.
+
+La base a été baselinée le 3 septembre 2026 : `prisma/migrations/0_init`
+décrit l'état existant et a été marqué comme déjà appliqué, sans être exécuté.
+C'est ce qui permet à `migrate deploy` de fonctionner sur une base qui
+préexistait à l'historique de migrations.
 
 Deux bases, à ne pas confondre :
 
@@ -127,6 +277,26 @@ Deux bases, à ne pas confondre :
 Après tout changement de schéma, REDÉMARREZ le serveur de développement : il
 garde en mémoire le client Prisma chargé au démarrage, et les pages touchant
 aux nouvelles tables renverraient une erreur 500 trompeuse.
+
+
+--------------------------------------------------------------------------------
+PIPELINE GITLAB
+--------------------------------------------------------------------------------
+
+  verifier     typage + lint            automatique, hors ligne
+  guide-pdf    régénère le PDF          si src/lib/guide a bougé
+  construire   compilation Next         automatique, hors ligne
+  migrer       prisma migrate deploy    MANUEL, branche par défaut seulement
+
+Variable à définir dans Settings → CI/CD → Variables, en « masked » et
+« protected » :
+
+  DATABASE_URL   utilisée par le seul étage « migrer »
+
+`npm run check` N'EST PAS dans le pipeline, et ne doit pas y entrer : cette
+suite n'est pas inerte. Elle lit la base métier de production, écrit des
+alertes, crée puis supprime des comptes de test, et `check:webhook` PUBLIE
+réellement dans Slack pour valider une URL. Elle se lance à la main.
 
 
 --------------------------------------------------------------------------------

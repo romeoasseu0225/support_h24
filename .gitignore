@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Page intermédiaire du PDF de formation : régénérée par npm run guide:pdf.
+/public/guide-supporth24*.html
+# Version intégrale du guide : contient les sections réservées, ne se diffuse pas.
+/public/guide-supporth24-complet.pdf
