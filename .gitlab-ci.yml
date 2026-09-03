@@ -1,35 +1,33 @@
 # Pipeline SupportH24
 #
-# Trois étages, et une règle qui explique leur découpage : rien de ce qui
-# touche la base de production ou envoie un message ne tourne automatiquement.
-#
-# ┌ verifier   typage, lint          — hors ligne, sur chaque poussée
-# ├ construire compilation Next      — hors ligne, sur chaque poussée
-# └ migrer     prisma migrate deploy — MANUEL, branche par défaut seulement
+# ┌ verifier   typage, lint            — automatique, hors ligne
+# ├ construire compilation Next        — automatique, hors ligne
+# └ deployer   ssh + build + migrate + pm2 — MANUEL, branche par défaut
 #
 # ------------------------------------------------------------------ Variables
 #
-# À définir dans Settings → CI/CD → Variables, en « masked » et « protected » :
+# À définir dans Settings → CI/CD → Variables. Seul l'étage « deployer » les
+# utilise : la compilation n'a besoin d'aucun secret.
 #
-#   DATABASE_URL   base support_management_db (étage « migrer » uniquement)
-#
-# Les autres secrets de l'application (ANTHROPIC_API_KEY, SESSION_SECRET,
-# ENCRYPTION_KEY, VAPID_*, CRON_SECRET, BPAY_DB_NAME) appartiennent au serveur
-# qui exécute l'application, pas au pipeline : la compilation n'en a pas besoin.
+#   SSH_PRIVATE_KEY   type « File », protégée. Clé privée SANS phrase de passe,
+#                     dont la publique est dans ~/.ssh/authorized_keys du
+#                     serveur. Dédiez-lui une clé : elle ne sert qu'à déployer.
+#   SSH_KNOWN_HOSTS   sortie de `ssh-keyscan -H <ip>` lancée depuis une machine
+#                     de confiance — voir le commentaire de l'étage.
+#   SERVER_USER       compte de déploiement
+#   SERVER_IP         adresse du serveur
+#   APP_PATH          dossier du dépôt sur le serveur
+#   PM2_APP_NAME      nom du processus pm2
 
 default:
-  # Debian, pas Alpine — donc glibc, comme le serveur de déploiement.
+  # Node 20 sur Debian : la version EXACTE du serveur (v20.20.2, Debian).
   #
-  # Alpine utilise musl. Les dépendances natives de ce projet (sharp,
-  # @tailwindcss/oxide, lightningcss, unrs-resolver) livrent un binaire par
-  # libc : valider sur musl reviendrait à éprouver un autre binaire que celui
-  # qui tournera en production. Le gain d'Alpine se limite à la taille de
-  # l'image, ce qui ne pèse rien face au cache npm.
-  #
-  # Node 24 comme en développement : Node 20 faisait avertir npm, car
-  # `@prisma/streams-local` exige >= 22 et `@prisma/client` déclare
-  # `^20.19 || ^22.12 || >=24.0`.
-  image: node:24-slim
+  # Ni Alpine ni Node 24. Alpine utilise musl là où le serveur utilise glibc,
+  # et les dépendances natives du projet — sharp, @tailwindcss/oxide,
+  # lightningcss, unrs-resolver — livrent un binaire par libc. Quant à la
+  # version majeure, valider sur 24 ce qui s'exécute sur 20 revient à ne rien
+  # valider du tout.
+  image: node:20-slim
   # `npm ci` réinstalle tout à chaque fois ; le cache évite d'y passer
   # deux minutes par étage.
   cache:
@@ -47,7 +45,7 @@ default:
 stages:
   - verifier
   - construire
-  - migrer
+  - deployer
 
 # --------------------------------------------------------------------- Vérifier
 
@@ -59,8 +57,7 @@ typage:
   # ATTENTION : ne jamais mettre `npm run check` ici. Cette suite n'est pas
   # inerte — elle lit la base métier de production, écrit des alertes, crée
   # puis supprime des comptes de test, et `check:webhook` PUBLIE réellement
-  # dans Slack pour valider une URL. Elle se lance à la main, en connaissance
-  # de cause.
+  # dans Slack pour valider une URL. Elle se lance à la main.
 
 lint:
   stage: verifier
@@ -68,18 +65,16 @@ lint:
   script:
     - npm run lint
   # BLOQUANT. Le dépôt portait 39 erreurs antérieures à ce pipeline ; elles ont
-  # été traitées, le compte est à zéro. Le lint peut donc retenir une poussée :
-  # à partir de maintenant, toute erreur signalée a été introduite par le
-  # changement en cours, et c'est exactement le moment où elle coûte le moins
-  # cher à corriger.
+  # été traitées, le compte est à zéro. Toute erreur signalée désormais a été
+  # introduite par le changement en cours.
 
 guide-pdf:
   stage: verifier
   interruptible: true
-  # Le PDF de formation est régénéré à chaque poussée et proposé au
-  # téléchargement : c'est ce qui garantit qu'il ne prend jamais de retard sur
-  # le contenu de l'écran, les deux venant du même fichier source.
-  image: node:24
+  # Le PDF de formation est régénéré et proposé au téléchargement : c'est ce qui
+  # garantit qu'il ne prend jamais de retard sur le contenu de l'écran, les deux
+  # venant du même fichier source.
+  image: node:20
   before_script:
     - apt-get update -qq && apt-get install -y -qq chromium
     - npm ci --cache .npm --prefer-offline
@@ -90,11 +85,10 @@ guide-pdf:
     paths:
       - public/guide-supporth24.pdf
     expire_in: 30 days
-  # Le PDF est un livrable, pas une garantie de qualité : une installation de
-  # Chromium qui échoue ne doit pas retenir une correction de code.
+  # Le PDF est un livrable, pas une garantie : une installation de Chromium qui
+  # échoue ne doit pas retenir une correction de code.
   allow_failure: true
   rules:
-    # Seulement quand le contenu ou le générateur ont bougé.
     - changes:
         - src/lib/guide/**/*
         - scripts/build-guide-pdf.ts
@@ -112,35 +106,64 @@ construire:
     # de route, donc elle a besoin d'une valeur — mais d'aucune connexion : le
     # pool mariadb ne se connecte qu'à la première requête, et aucune page ne
     # lit la base pendant la compilation (toutes dépendent du cookie de
-    # session, donc rendues à la demande). Cette URL est un leurre qui ne sert
-    # qu'à satisfaire l'analyse d'URL.
+    # session, donc rendues à la demande). Cette URL est un leurre.
     DATABASE_URL: 'mysql://compilation:compilation@127.0.0.1:3306/compilation'
   script:
     - npm run build
+  # L'artefact n'est pas expédié au serveur : celui-ci recompile après son
+  # `git reset`. Il sert à examiner une compilation qui aurait mal tourné.
   artifacts:
     paths:
       - .next/
     expire_in: 1 day
 
-# ---------------------------------------------------------------------- Migrer
+# --------------------------------------------------------------------- Déployer
 
-# `prisma migrate deploy` n'invente rien : il applique, dans l'ordre, les
-# fichiers SQL présents dans prisma/migrations — ceux qui ont été relus en
-# revue. Il ne compare pas le schéma à la base et ne propose jamais de
-# supprimer une colonne de lui-même. C'est ce qui le distingue de `db push`,
-# qui doit rester un outil de prototypage local.
-#
-# Manuel malgré cela : une migration reste le moment où l'on peut perdre des
-# données, et personne ne devrait la déclencher sans l'avoir décidé.
-migrer:
-  stage: migrer
+deployer:
+  stage: deployer
   environment:
     name: production
-  script:
-    - npx prisma migrate status
-    - npx prisma migrate deploy
+  # Manuel : un déploiement applique des migrations et redémarre l'application.
+  # Pour l'automatiser sur la branche par défaut plus tard, retirer `when`.
   when: manual
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  # Deux pipelines qui migreraient en même temps se marcheraient dessus.
-  resource_group: migrations-production
+  # Deux déploiements simultanés se marcheraient dessus, sur les migrations
+  # en particulier.
+  resource_group: production
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq openssh-client
+    - eval $(ssh-agent -s)
+    # Variable de type « File » : $SSH_PRIVATE_KEY contient un CHEMIN.
+    - chmod 400 "$SSH_PRIVATE_KEY"
+    - ssh-add "$SSH_PRIVATE_KEY"
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    # L'empreinte vient d'une variable, pas d'un `ssh-keyscan` lancé ici :
+    # scanner depuis le runner reviendrait à faire confiance à ce qui répond,
+    # ce qui vide la vérification de tout son sens.
+    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+  script:
+    # `set -e` explicite : sans lui, une commande qui échoue au milieu de la
+    # chaîne laisserait le déploiement se poursuivre comme si de rien n'était.
+    #
+    # L'ordre n'est pas indifférent : on COMPILE AVANT DE MIGRER. Une
+    # compilation qui échoue après la migration laisserait la base en avance
+    # sur le code encore en service. Dans cet ordre-ci, l'échec est sans effet
+    # sur la base.
+    #
+    # `git reset --hard $CI_COMMIT_SHA` plutôt que `origin/master` : on déploie
+    # exactement le commit que ce pipeline a vérifié, et non l'état de master
+    # au moment où quelqu'un clique.
+    - |
+      ssh -o BatchMode=yes "$SERVER_USER@$SERVER_IP" "
+        set -e
+        cd '$APP_PATH'
+        git fetch origin master
+        git reset --hard $CI_COMMIT_SHA
+        npm ci
+        npx prisma generate
+        npm run build
+        npx prisma migrate deploy
+        pm2 reload '$PM2_APP_NAME' --update-env
+        pm2 save
+      "

@@ -320,6 +320,165 @@ Pour vérifier avant de pousser, exactement comme le fait la CI :
 PIPELINE GITLAB
 --------------------------------------------------------------------------------
 
+  verifier     typage + lint                automatique, hors ligne
+  guide-pdf    regenere le PDF              si src/lib/guide a bouge
+  construire   compilation Next             automatique, hors ligne
+  deployer     ssh + build + migrate + pm2  MANUEL, branche par defaut
+
+L'IMAGE SUIT LE SERVEUR
+
+  node:20-slim — Debian et Node 20, la configuration exacte du serveur.
+
+Ni Alpine (musl la ou le serveur utilise glibc : sharp, @tailwindcss/oxide,
+lightningcss et unrs-resolver livrent un binaire par libc), ni une version
+majeure superieure : valider sur Node 24 ce qui s'execute sur Node 20 revient
+a ne rien valider. Si vous montez le serveur de version, changez l'image dans
+le meme commit.
+
+VARIABLES A CREER (Settings -> CI/CD -> Variables)
+
+  SSH_PRIVATE_KEY   type FILE, protegee. Cle dediee au deploiement, sans
+                    phrase de passe, sa publique dans authorized_keys.
+  SSH_KNOWN_HOSTS   sortie de `ssh-keyscan -H <ip>` lancee DEPUIS UNE MACHINE
+                    DE CONFIANCE, jamais depuis le runner : scanner depuis le
+                    runner revient a faire confiance a ce qui repond.
+  SERVER_USER       compte de deploiement
+  SERVER_IP         adresse du serveur
+  APP_PATH          dossier du depot sur le serveur
+  PM2_APP_NAME      nom du processus pm2
+
+CE QUE FAIT LE DEPLOIEMENT
+
+  git reset --hard $CI_COMMIT_SHA   le commit VERIFIE, pas l'etat de master
+  npm ci                            depuis le verrou
+  npx prisma generate
+  npm run build                     AVANT la migration
+  npx prisma migrate deploy         apres, pour qu'une compilation ratee ne
+                                    laisse pas la base en avance sur le code
+  pm2 reload --update-env
+  pm2 save
+
+Les migrations tournent SUR LE SERVEUR, pas dans le runner : c'est la que se
+trouve l'acces a la base. Aucun etage du pipeline ne se connecte a MySQL.
+
+`npm run check` N'EST PAS dans le pipeline et ne doit pas y entrer : la suite
+lit la base metier de production, ecrit des alertes, cree puis supprime des
+comptes de test, et check:webhook PUBLIE reellement dans Slack.
+
+ATTENTION AU FICHIER EGARE
+
+Le .gitlab-ci.yml qui compte est celui du DEPOT (bpay-support/.gitlab-ci.yml).
+Un fichier du meme nom place dans le dossier parent n'est jamais lu par GitLab.
+
+
+
+--------------------------------------------------------------------------------
+SLACK
+--------------------------------------------------------------------------------
+
+  npm run slack:configure -- "https://hooks.slack.com/services/..."
+  npm run slack:configure -- "xoxb-..."          jeton de bot
+  npm run slack:configure -- "<url>" --off       enregistrer sans activer
+
+  npm run slack:test                             envoie une alerte de démonstration
+  npm run check:webhook -- "<url>"               valider une URL sans rien enregistrer
+
+Un Incoming Webhook ne peut être validé qu'en publiant : enregistrer une URL
+envoie donc un message de confirmation dans le canal. C'est normal.
+
+Le canal d'un webhook est figé à sa création. Pour en changer, il faut créer un
+nouveau webhook dans Slack et recoller l'URL — ou passer au jeton de bot, qui
+permet de choisir le canal depuis les Réglages.
+
+
+--------------------------------------------------------------------------------
+BASES DE DONNÉES
+--------------------------------------------------------------------------------
+
+  npm run db:migrate      créer une migration après un changement de schéma
+  npm run db:deploy       appliquer les migrations (prod, CI)
+  npm run db:migrate:status  ce qui est appliqué et ce qui reste
+  npm run db:status       tables et volumétrie
+  npm run db:connections  état des connexions MySQL
+
+CHANGER LE SCHÉMA : LA SEULE PROCÉDURE
+
+  1. modifier prisma/schema.prisma
+  2. npm run db:migrate -- --name ce_que_ca_fait
+  3. RELIRE le SQL généré dans prisma/migrations/<horodatage>_ce_que_ca_fait/
+  4. committer le schéma ET la migration ensemble
+  5. en production : npm run db:deploy (ou l'étage « migrer » du pipeline)
+
+`migrate deploy` n'invente rien : il applique, dans l'ordre, les fichiers SQL
+déjà relus en revue. Il ne compare pas le schéma à la base et ne proposera
+jamais de supprimer une colonne de lui-même.
+
+  npm run db:push         PROTOTYPAGE LOCAL UNIQUEMENT
+
+`db push` fait l'inverse : il compare le schéma à la base et la réaligne, sans
+laisser de trace. Un champ retiré du schéma par erreur devient une colonne
+supprimée — et il n'y a aucun fichier à relire pour s'en apercevoir. Il n'est
+DANS AUCUN pipeline, et ne doit jamais y entrer.
+
+La base a été baselinée le 3 septembre 2026 : `prisma/migrations/0_init`
+décrit l'état existant et a été marqué comme déjà appliqué, sans être exécuté.
+C'est ce qui permet à `migrate deploy` de fonctionner sur une base qui
+préexistait à l'historique de migrations.
+
+Deux bases, à ne pas confondre :
+
+  support_management_db   propriété de cette application, gérée par Prisma.
+  bpay_bd                 base métier, accédée en LECTURE SEULE pour la
+                          détection proactive. Aucun schéma Prisma ne la
+                          décrit : elle ne peut pas être migrée depuis ici,
+                          et la session MySQL est ouverte en lecture seule.
+
+Après tout changement de schéma, REDÉMARREZ le serveur de développement : il
+garde en mémoire le client Prisma chargé au démarrage, et les pages touchant
+aux nouvelles tables renverraient une erreur 500 trompeuse.
+
+
+--------------------------------------------------------------------------------
+DÉPENDANCES : NE RÉGÉNÉREZ PAS LE VERROU SOUS WINDOWS
+--------------------------------------------------------------------------------
+
+npm sous Windows ÉLAGUE les sous-arbres `wasm32` du verrou. Les paquets
+concernés — @img/sharp-wasm32, @tailwindcss/oxide-wasm32-wasi,
+@unrs/resolver-binding-wasm32-wasi — réclament `@emnapi/*`, et leurs entrées
+n'apparaissent jamais dans un verrou produit sous Windows.
+
+Conséquence : `npm install` sous Windows produit un verrou qui semble correct
+en local (`npm ci` y passe) mais que la CI Linux REFUSE, avec :
+
+  npm error Missing: @emnapi/runtime@1.11.3 from lock file
+
+Ce n'est pas un bogue de la CI : `npm ci` refuse tout écart entre package.json
+et le verrou, y compris sur des dépendances facultatives. C'est ce refus qui
+rend l'installation reproductible.
+
+Après tout ajout ou retrait de dépendance, régénérez le verrou dans l'image de
+la CI, pas sur votre poste :
+
+  docker run --rm -v "$PWD:/w" -w /w node:24-slim \
+    npm install --package-lock-only
+
+Sous Git Bash, préfixez par MSYS_NO_PATHCONV=1 — sinon `/w` devient `W:/`.
+
+N'importe quelle image Linux convient : ce qui manque au verrou produit sous
+Windows, ce sont les sous-arbres `wasm32`, pas une libc particulière. Le
+verrou énumère de toute façon toutes les plateformes — vérifié, il contient
+19 variantes glibc et 11 musl — donc il reste valide sous Windows comme sur le
+serveur. L'inverse n'est pas vrai.
+
+Pour vérifier avant de pousser, exactement comme le fait la CI :
+
+  docker run --rm -v "$PWD:/w" -w /w node:24-slim npm ci --dry-run
+
+
+--------------------------------------------------------------------------------
+PIPELINE GITLAB
+--------------------------------------------------------------------------------
+
   verifier     typage + lint            automatique, hors ligne
   guide-pdf    régénère le PDF          si src/lib/guide a bougé
   construire   compilation Next         automatique, hors ligne
