@@ -280,6 +280,40 @@ aux nouvelles tables renverraient une erreur 500 trompeuse.
 
 
 --------------------------------------------------------------------------------
+DÉPENDANCES : NE RÉGÉNÉREZ PAS LE VERROU SOUS WINDOWS
+--------------------------------------------------------------------------------
+
+npm sous Windows ÉLAGUE les sous-arbres `wasm32` du verrou. Les paquets
+concernés — @img/sharp-wasm32, @tailwindcss/oxide-wasm32-wasi,
+@unrs/resolver-binding-wasm32-wasi — réclament `@emnapi/*`, et leurs entrées
+n'apparaissent jamais dans un verrou produit sous Windows.
+
+Conséquence : `npm install` sous Windows produit un verrou qui semble correct
+en local (`npm ci` y passe) mais que la CI Linux REFUSE, avec :
+
+  npm error Missing: @emnapi/runtime@1.11.3 from lock file
+
+Ce n'est pas un bogue de la CI : `npm ci` refuse tout écart entre package.json
+et le verrou, y compris sur des dépendances facultatives. C'est ce refus qui
+rend l'installation reproductible.
+
+Après tout ajout ou retrait de dépendance, régénérez le verrou dans l'image de
+la CI, pas sur votre poste :
+
+  docker run --rm -v "$PWD:/w" -w /w node:24-alpine \
+    npm install --package-lock-only
+
+Sous Git Bash, préfixez par MSYS_NO_PATHCONV=1 — sinon `/w` devient `W:/`.
+
+Le verrou ainsi produit reste valide sous Windows : il contient les deux
+plateformes. L'inverse n'est pas vrai.
+
+Pour vérifier avant de pousser, exactement comme le fait la CI :
+
+  docker run --rm -v "$PWD:/w" -w /w node:24-alpine npm ci --dry-run
+
+
+--------------------------------------------------------------------------------
 PIPELINE GITLAB
 --------------------------------------------------------------------------------
 
