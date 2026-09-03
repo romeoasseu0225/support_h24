@@ -510,11 +510,23 @@ async function main() {
 
   console.log(`Conversion via ${chrome}…`)
 
-  await run(chrome, [
+  const flags = [
     '--headless',
     '--disable-gpu',
     // L'en-tête par défaut imprime l'URL du fichier temporaire en pied de page.
     '--no-pdf-header-footer',
+  ]
+
+  // Dans un conteneur d'intégration continue, Chromium tourne sous root et
+  // refuse de démarrer avec son bac à sable : « Running as root without
+  // --no-sandbox is not supported ». On ne le désactive que là, et la page
+  // convertie est un fichier local que nous venons d'écrire nous-mêmes.
+  if (process.env.CI) {
+    flags.push('--no-sandbox', '--disable-dev-shm-usage')
+  }
+
+  await run(chrome, [
+    ...flags,
     `--print-to-pdf=${target}`,
     `file:///${htmlPath.replace(/\\/g, '/')}`,
   ])
