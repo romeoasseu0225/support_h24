@@ -56,13 +56,11 @@ lint:
   interruptible: true
   script:
     - npm run lint
-  # NON BLOQUANT POUR L'INSTANT, et c'est délibéré : le dépôt porte 39 erreurs
-  # antérieures à ce pipeline (37 apostrophes non échappées dans du JSX, 2
-  # `setState` dans un effet). Les rendre bloquantes ferait échouer chaque
-  # poussée sans qu'aucune ait introduit le problème, et le signal serait
-  # ignoré au bout de deux jours. À repasser en bloquant — en retirant cette
-  # ligne — dès que le compte est à zéro.
-  allow_failure: true
+  # BLOQUANT. Le dépôt portait 39 erreurs antérieures à ce pipeline ; elles ont
+  # été traitées, le compte est à zéro. Le lint peut donc retenir une poussée :
+  # à partir de maintenant, toute erreur signalée a été introduite par le
+  # changement en cours, et c'est exactement le moment où elle coûte le moins
+  # cher à corriger.
 
 guide-pdf:
   stage: verifier

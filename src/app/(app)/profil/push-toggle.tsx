@@ -143,7 +143,7 @@ export function PushToggle() {
           <p className="flex items-start gap-2 rounded-lg bg-subtle px-3 py-2 text-sm text-muted">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             Ce navigateur ne prend pas en charge les notifications push. Sur
-            iPhone, il faut d'abord ajouter le site à l'écran d'accueil.
+            iPhone, il faut d’abord ajouter le site à l’écran d’accueil.
           </p>
         ) : !available ? (
           <p className="flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">

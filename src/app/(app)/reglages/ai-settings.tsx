@@ -51,18 +51,18 @@ export function AiSettings({
 
       <div className="space-y-4 px-5 py-5">
         <p className="text-sm text-muted">
-          Coupée, l'application continue de fonctionner entièrement : les
+          Coupée, l’application continue de fonctionner entièrement : les
           conversations restent importées et conservées, la détection
-          d'anomalies tourne, et les alertes Slack partent. Seuls les boutons
-          qui appellent le modèle deviennent inopérants — aucune dépense n'est
+          d’anomalies tourne, et les alertes Slack partent. Seuls les boutons
+          qui appellent le modèle deviennent inopérants — aucune dépense n’est
           alors possible.
         </p>
 
         {!keyPresent ? (
           <p className="flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            Aucune <code>ANTHROPIC_API_KEY</code> dans l'environnement :
-            l'interrupteur ci-dessous ne suffira pas à rendre la fonction
+            Aucune <code>ANTHROPIC_API_KEY</code> dans l’environnement :
+            l’interrupteur ci-dessous ne suffira pas à rendre la fonction
             utilisable.
           </p>
         ) : null}

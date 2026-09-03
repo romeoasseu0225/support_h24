@@ -29,13 +29,14 @@ import {
   type ScopeOption,
 } from './import-actions'
 
-export function ImportPanel({
-  clientId,
-  aiAvailable,
-}: {
-  clientId: string
-  aiAvailable: boolean
-}) {
+/**
+ * `aiAvailable` a été retirée des propriétés : elle doublonnait
+ * `state.imported.aiReady`, que l'action d'import calcule avec la même
+ * fonction (`aiUsable()`). La valeur du serveur est la bonne : elle est
+ * évaluée au moment de l'import, donc elle tient compte d'un interrupteur IA
+ * basculé depuis l'ouverture de la page.
+ */
+export function ImportPanel({ clientId }: { clientId: string }) {
   const [state, formAction, uploading] = useActionState<ImportState, FormData>(
     importConversation,
     {},
@@ -92,15 +93,15 @@ export function ImportPanel({
 
           {!state.imported.anchored ? (
             <p className="mt-3 text-xs text-warn">
-              Le point d'arrêt du précédent import n'a pas été retrouvé (export
-              tronqué ?). Le découpage s'est fait sur la date — quelques messages
+              Le point d’arrêt du précédent import n’a pas été retrouvé (export
+              tronqué ?). Le découpage s’est fait sur la date — quelques messages
               ont pu être repris ou omis.
             </p>
           ) : null}
 
           {!state.imported.aiReady ? (
             <Alert tone="muted">
-              Import conservé. L'analyse nécessite <code>ANTHROPIC_API_KEY</code>{' '}
+              Import conservé. L’analyse nécessite <code>ANTHROPIC_API_KEY</code>{' '}
               dans le fichier .env.
             </Alert>
           ) : (
@@ -208,7 +209,7 @@ function ScopeChooser({
         {current?.latestDay
           ? ` Journée la plus récente : ${current.latestDay}.`
           : ''}{' '}
-        L'import conserve l'intégralité des messages — la période ne limite que
+        L’import conserve l’intégralité des messages — la période ne limite que
         ce qui est envoyé au modèle, donc ce que vous payez.
       </p>
 
@@ -225,7 +226,7 @@ function ScopeChooser({
         ) : (
           <>
             <Sparkles className="size-4" />
-            Lancer l'analyse ({current?.estimatedCost ?? '—'})
+            Lancer l’analyse ({current?.estimatedCost ?? '—'})
           </>
         )}
       </Button>
@@ -350,7 +351,7 @@ function AnalysisReport({
           title={`Blocages repérés (${analysis.blockers.length})`}
         >
           <p className="mb-3 text-xs text-muted">
-            Décochez ce qui ne doit pas entrer dans le dossier — rien n'est créé
+            Décochez ce qui ne doit pas entrer dans le dossier — rien n’est créé
             sans validation.
           </p>
           <ul className="space-y-2">
@@ -434,7 +435,7 @@ function AnalysisReport({
         <Section icon={<Sparkles className="size-4" />} title="Action suggérée">
           <p className="text-sm text-ink">{analysis.suggestedNextAction}</p>
           <p className="mt-2 text-xs text-muted">
-            Compte rendu proposé, à recopier dans « J'ai eu un contact » :
+            Compte rendu proposé, à recopier dans « J’ai eu un contact » :
           </p>
           <p className="mt-1 rounded-lg bg-subtle px-3 py-2 text-sm text-ink">
             {analysis.contactSummary}

@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { listClients, portfolioStats } from '@/lib/queries'
 import { PIPELINE_STAGES, STAGE_LABELS, roleAtLeast } from '@/lib/constants'
-import { plural, timeAgo } from '@/lib/utils'
+import { plural } from '@/lib/utils'
 import { Badge, Card, CardHeader, EmptyState, PageHeader } from '@/components/ui'
 import { TaskRow } from '@/components/task-row'
 

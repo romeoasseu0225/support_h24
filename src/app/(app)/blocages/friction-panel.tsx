@@ -49,7 +49,7 @@ export function FrictionPanel({
         <p className="border-b border-border bg-subtle px-5 py-3 text-sm text-muted">
           {pendingNormalization} blocage{pendingNormalization > 1 ? 's' : ''} ont
           une catégorie saisie librement et ne sont pas encore rapprochés des
-          autres. Tant qu'ils ne le sont pas, un même problème écrit de deux
+          autres. Tant qu’ils ne le sont pas, un même problème écrit de deux
           façons compte pour deux frictions distinctes.
         </p>
       ) : null}
