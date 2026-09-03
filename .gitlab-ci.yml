@@ -18,11 +18,18 @@
 # qui exécute l'application, pas au pipeline : la compilation n'en a pas besoin.
 
 default:
-  # Node 24, comme en développement. Node 20 faisait avertir npm :
-  # `@prisma/streams-local` exige >= 22, et `@prisma/client` déclare
-  # `^20.19 || ^22.12 || >=24.0`. Aligner le pipeline sur le poste évite de
-  # découvrir en CI une incompatibilité que personne ne voit en local.
-  image: node:24-alpine
+  # Debian, pas Alpine — donc glibc, comme le serveur de déploiement.
+  #
+  # Alpine utilise musl. Les dépendances natives de ce projet (sharp,
+  # @tailwindcss/oxide, lightningcss, unrs-resolver) livrent un binaire par
+  # libc : valider sur musl reviendrait à éprouver un autre binaire que celui
+  # qui tournera en production. Le gain d'Alpine se limite à la taille de
+  # l'image, ce qui ne pèse rien face au cache npm.
+  #
+  # Node 24 comme en développement : Node 20 faisait avertir npm, car
+  # `@prisma/streams-local` exige >= 22 et `@prisma/client` déclare
+  # `^20.19 || ^22.12 || >=24.0`.
+  image: node:24-slim
   # `npm ci` réinstalle tout à chaque fois ; le cache évite d'y passer
   # deux minutes par étage.
   cache:

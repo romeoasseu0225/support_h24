@@ -300,17 +300,20 @@ rend l'installation reproductible.
 Après tout ajout ou retrait de dépendance, régénérez le verrou dans l'image de
 la CI, pas sur votre poste :
 
-  docker run --rm -v "$PWD:/w" -w /w node:24-alpine \
+  docker run --rm -v "$PWD:/w" -w /w node:24-slim \
     npm install --package-lock-only
 
 Sous Git Bash, préfixez par MSYS_NO_PATHCONV=1 — sinon `/w` devient `W:/`.
 
-Le verrou ainsi produit reste valide sous Windows : il contient les deux
-plateformes. L'inverse n'est pas vrai.
+N'importe quelle image Linux convient : ce qui manque au verrou produit sous
+Windows, ce sont les sous-arbres `wasm32`, pas une libc particulière. Le
+verrou énumère de toute façon toutes les plateformes — vérifié, il contient
+19 variantes glibc et 11 musl — donc il reste valide sous Windows comme sur le
+serveur. L'inverse n'est pas vrai.
 
 Pour vérifier avant de pousser, exactement comme le fait la CI :
 
-  docker run --rm -v "$PWD:/w" -w /w node:24-alpine npm ci --dry-run
+  docker run --rm -v "$PWD:/w" -w /w node:24-slim npm ci --dry-run
 
 
 --------------------------------------------------------------------------------
