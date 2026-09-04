@@ -280,6 +280,50 @@ aux nouvelles tables renverraient une erreur 500 trompeuse.
 
 
 --------------------------------------------------------------------------------
+DERRIERE UN PROXY INVERSE : APP_URL DOIT PORTER LE PORT
+--------------------------------------------------------------------------------
+
+Symptome, apres connexion :
+
+  This page couldn't load. A server error occurred.
+  ERROR 718958208@E80
+
+Dans `pm2 logs` :
+
+  `x-forwarded-host` header with value `158.158.16.228` does not match
+  `origin` header with value `158.158.16.228:81`
+  Invalid Server Actions request.
+
+Next compare l'en-tete Origin du navigateur au X-Forwarded-Host transmis par
+le proxy, et refuse l'action si les deux different — c'est sa protection CSRF.
+Un proxy qui ecoute sur un port non standard et le retire de X-Forwarded-Host
+provoque cet ecart sans qu'aucune attaque soit en cause. TOUTES les Server
+Actions tombent alors, connexion comprise.
+
+CORRECTION COTE APPLICATION (deja en place)
+
+next.config.ts derive `serverActions.allowedOrigins` d'APP_URL. Cette variable
+doit donc contenir l'URL PUBLIQUE COMPLETE, port inclus :
+
+  APP_URL="http://158.158.16.228:81"      correct
+  APP_URL="http://158.158.16.228"         le port manque, l'erreur persiste
+  APP_URL="http://localhost:3000"         valeur de developpement, ne corrige rien
+
+Plusieurs origines (nom de domaine ET adresse IP) :
+
+  SERVER_ACTIONS_ORIGINS="support.bpay.com,10.0.0.5:81"
+
+APP_URL est lue A LA COMPILATION : apres l'avoir changee, il faut relancer
+`npm run build` puis `pm2 reload`. Le deploiement le fait deja.
+
+CORRECTION COTE PROXY (plus propre, cumulable)
+
+  nginx :  proxy_set_header X-Forwarded-Host $http_host;
+
+`$http_host` conserve le port ; `$host` le supprime, ce qui cause le probleme.
+
+
+--------------------------------------------------------------------------------
 DÉPENDANCES : NE RÉGÉNÉREZ PAS LE VERROU SOUS WINDOWS
 --------------------------------------------------------------------------------
 
@@ -394,7 +438,7 @@ Un fichier du meme nom place dans le dossier parent n'est jamais lu par GitLab.
 SLACK
 --------------------------------------------------------------------------------
 
-  npm run slack:configure -- "https://hooks.slack.com/services/..."
+  npm run slack:configure -- "https://hooks.slack.com/services/..." gEVQAmrSdx52dBocigVa
   npm run slack:configure -- "xoxb-..."          jeton de bot
   npm run slack:configure -- "<url>" --off       enregistrer sans activer
 
