@@ -280,6 +280,45 @@ aux nouvelles tables renverraient une erreur 500 trompeuse.
 
 
 --------------------------------------------------------------------------------
+SANS HTTPS : LE COOKIE DE SESSION ET LE DRAPEAU SECURE
+--------------------------------------------------------------------------------
+
+Symptome : la connexion semble reussir, puis CHAQUE clic renvoie vers /login.
+
+Cause : un cookie portant le drapeau `Secure` est REFUSE par le navigateur
+quand il arrive sur du HTTP simple. La session est bien creee en base, le
+cookie est jete, et la page suivante n'a plus de session.
+
+Invisible en developpement : les navigateurs considerent `http://localhost`
+comme une origine sure et y acceptent les cookies `Secure`. Sur une adresse IP
+en HTTP, ils ne le font pas. Le defaut n'apparait donc que sur le serveur.
+
+Le drapeau est deduit d'APP_URL (src/lib/cookie-policy.ts) :
+
+  APP_URL="https://..."   -> cookie Secure          protege
+  APP_URL="http://..."    -> cookie non-Secure      fonctionne, mais EN CLAIR
+
+Contrairement a allowedOrigins, cette valeur est lue A L'EXECUTION : un
+`pm2 reload` suffit apres l'avoir changee, sans recompiler.
+
+CE QUE CELA COUTE, ET IL FAUT LE SAVOIR
+
+Sans TLS, le cookie de session circule EN CLAIR a chaque requete. Quiconque
+observe le reseau entre le navigateur et le serveur peut le copier et se faire
+passer pour l'utilisateur, sans avoir besoin du mot de passe. Le correctif
+ci-dessus rend l'application UTILISABLE en HTTP ; il ne la rend pas SURE.
+
+Mettre l'application derriere HTTPS est la seule vraie reponse. Avec un nom de
+domaine, certbot suffit :
+
+  sudo apt install certbot python3-certbot-nginx
+  sudo certbot --nginx -d support.example.com
+
+Puis passer APP_URL en https:// et recharger. Le cookie redevient Secure tout
+seul.
+
+
+--------------------------------------------------------------------------------
 DERRIERE UN PROXY INVERSE : APP_URL DOIT PORTER LE PORT
 --------------------------------------------------------------------------------
 

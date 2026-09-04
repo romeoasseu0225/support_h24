@@ -10,6 +10,8 @@ import bcrypt from 'bcryptjs'
 import type { Role } from '@prisma/client'
 import { db } from '../src/lib/db'
 
+import { secureCookies } from '../src/lib/cookie-policy'
+
 let failures = 0
 
 function check(label: string, passed: boolean, detail = '') {
@@ -55,6 +57,35 @@ async function get(path: string, cookie: string) {
 async function main() {
   try {
     // ------------------------------------------------- Super administrateur
+    // ------------------------------------------------- Drapeau Secure du cookie
+    //
+    // Un cookie `Secure` posé sur du HTTP simple est rejeté par le navigateur :
+    // la connexion réussit, le cookie disparaît, et chaque page renvoie vers
+    // l'écran de connexion. Le critère doit donc être le protocole servi, pas
+    // le mode de compilation.
+    check(
+      'Cookie non-Secure quand APP_URL est en HTTP',
+      secureCookies('http://158.158.16.228:81', 'production') === false,
+      'sinon la session est perdue à chaque navigation',
+    )
+    check(
+      'Cookie Secure quand APP_URL est en HTTPS',
+      secureCookies('https://support.bpay.com', 'production') === true,
+    )
+    check(
+      'HTTPS reconnu même en développement',
+      secureCookies('https://support.bpay.com', 'development') === true,
+    )
+    check(
+      'Sans APP_URL, on retombe sur NODE_ENV',
+      secureCookies(undefined, 'production') === true &&
+        secureCookies(undefined, 'development') === false,
+    )
+    check(
+      'APP_URL mal formée ne fait pas échouer la connexion',
+      secureCookies('pas-une-url', 'production') === true,
+    )
+
     const superCookie = await sessionFor('SUPER_ADMIN')
     const superHome = await get('/', superCookie)
 

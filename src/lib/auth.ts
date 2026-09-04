@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs'
 import type { Role, User } from '@prisma/client'
 import { db } from './db'
 import { roleAtLeast } from './constants'
+import { secureCookies } from './cookie-policy'
 
 const COOKIE_NAME = 'supporth24_session'
 const SESSION_DAYS = 30
@@ -50,7 +51,10 @@ export async function createSession(
   store.set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    // Déduit d'APP_URL, et non de NODE_ENV : un cookie `Secure` posé sur du
+    // HTTP simple est rejeté par le navigateur, ce qui renvoyait vers l'écran
+    // de connexion à chaque clic. Voir cookie-policy.ts.
+    secure: secureCookies(process.env.APP_URL, process.env.NODE_ENV),
     path: '/',
     expires: expiresAt,
   })
