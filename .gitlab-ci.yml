@@ -42,6 +42,17 @@ default:
     # échoue sur les modèles.
     - npx prisma generate
 
+# `prisma generate` est dans le before_script PARTAGÉ, et il charge
+# prisma.config.ts, dont `env('DATABASE_URL')` LÈVE quand la variable manque.
+# Sans cette valeur, tous les jobs meurent avant leur première commande — le
+# job « lint » échouait ainsi sans avoir jamais exécuté eslint.
+#
+# C'est un leurre, pas un secret : `generate` lit le schéma et écrit le client,
+# il ne se connecte jamais. Aucun job de ce pipeline ne parle à MySQL ; les
+# migrations tournent sur le serveur.
+variables:
+  DATABASE_URL: 'mysql://compilation:compilation@127.0.0.1:3306/compilation'
+
 stages:
   - verifier
   - construire
@@ -68,46 +79,16 @@ lint:
   # été traitées, le compte est à zéro. Toute erreur signalée désormais a été
   # introduite par le changement en cours.
 
-guide-pdf:
-  stage: verifier
-  interruptible: true
-  # Le PDF de formation est régénéré et proposé au téléchargement : c'est ce qui
-  # garantit qu'il ne prend jamais de retard sur le contenu de l'écran, les deux
-  # venant du même fichier source.
-  image: node:20
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq chromium
-    - npm ci --cache .npm --prefer-offline
-  script:
-    - CHROME_PATH=$(which chromium) npm run guide:pdf
-  artifacts:
-    name: guide-supporth24
-    paths:
-      - public/guide-supporth24.pdf
-    expire_in: 30 days
-  # Le PDF est un livrable, pas une garantie : une installation de Chromium qui
-  # échoue ne doit pas retenir une correction de code.
-  allow_failure: true
-  rules:
-    - changes:
-        - src/lib/guide/**/*
-        - scripts/build-guide-pdf.ts
-    - when: manual
-      allow_failure: true
-
 # ------------------------------------------------------------------ Construire
 
 construire:
   stage: construire
   interruptible: true
-  variables:
-    # `src/lib/db.ts` construit son client au chargement du module et lève une
-    # exception si DATABASE_URL est absente. La compilation importe les modules
-    # de route, donc elle a besoin d'une valeur — mais d'aucune connexion : le
-    # pool mariadb ne se connecte qu'à la première requête, et aucune page ne
-    # lit la base pendant la compilation (toutes dépendent du cookie de
-    # session, donc rendues à la demande). Cette URL est un leurre.
-    DATABASE_URL: 'mysql://compilation:compilation@127.0.0.1:3306/compilation'
+  # DATABASE_URL vient des variables globales. `src/lib/db.ts` construit lui
+  # aussi son client au chargement du module et lèverait sans elle : la
+  # compilation importe les modules de route. Elle ne se connecte pas pour
+  # autant — le pool mariadb attend la première requête, et toutes les pages
+  # dépendent du cookie de session, donc sont rendues à la demande.
   script:
     - npm run build
   # L'artefact n'est pas expédié au serveur : celui-ci recompile après son
@@ -125,7 +106,7 @@ deployer:
     name: production
   # Manuel : un déploiement applique des migrations et redémarre l'application.
   # Pour l'automatiser sur la branche par défaut plus tard, retirer `when`.
-  when: manual
+  #when: manual
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   # Deux déploiements simultanés se marcheraient dessus, sur les migrations

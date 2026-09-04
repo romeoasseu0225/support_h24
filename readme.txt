@@ -321,9 +321,12 @@ PIPELINE GITLAB
 --------------------------------------------------------------------------------
 
   verifier     typage + lint                automatique, hors ligne
-  guide-pdf    regenere le PDF              si src/lib/guide a bouge
   construire   compilation Next             automatique, hors ligne
-  deployer     ssh + build + migrate + pm2  MANUEL, branche par defaut
+  deployer     ssh + build + migrate + pm2  branche par defaut
+
+Le PDF de formation n'est plus regenere par le pipeline. Il se produit a la
+demande avec `npm run guide:pdf`, et le fichier committe dans public/ reste la
+version distribuable.
 
 L'IMAGE SUIT LE SERVEUR
 
@@ -334,6 +337,21 @@ lightningcss et unrs-resolver livrent un binaire par libc), ni une version
 majeure superieure : valider sur Node 24 ce qui s'execute sur Node 20 revient
 a ne rien valider. Si vous montez le serveur de version, changez l'image dans
 le meme commit.
+
+DEUX PIEGES QUI ONT FAIT ECHOUER LE PIPELINE
+
+DATABASE_URL est obligatoire dans TOUS les jobs, pas seulement celui qui
+compile. `prisma generate` est dans le before_script partage et charge
+prisma.config.ts, dont `env('DATABASE_URL')` LEVE quand la variable manque.
+Sans elle, chaque job meurt avant sa premiere commande — le job « lint »
+echouait ainsi sans avoir jamais execute eslint. La valeur du pipeline est un
+leurre : `generate` lit le schema et ecrit le client, il ne se connecte jamais.
+Aucun job ne parle a MySQL ; les migrations tournent sur le serveur.
+
+`npm run typecheck` lance `next typegen` avant `tsc`. Les types PageProps et
+LayoutProps sont GENERES par Next dans .next/types : sur une copie fraiche ils
+n'existent pas, et `tsc` echoue sur six fichiers. En local, `next dev` les avait
+deja produits — d'ou un typage vert sur le poste et rouge en CI.
 
 VARIABLES A CREER (Settings -> CI/CD -> Variables)
 
