@@ -12,7 +12,6 @@ import {
 } from '@/lib/constants'
 import { formatDate, plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, CardHeader, EmptyState } from '@/components/ui'
-import { aiUsable } from '@/lib/ai/settings'
 import { ContactForm } from './contact-form'
 import { ImportPanel } from './import-panel'
 import { MilestoneList } from './milestone-list'
@@ -150,7 +149,7 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
             ))}
           </ul>
           <p className="mt-2 text-xs text-danger/80">
-            Elles se ferment automatiquement dès qu'un contact est enregistré
+            Elles se ferment automatiquement dès qu’un contact est enregistré
             ci-dessous.
           </p>
         </div>
@@ -164,7 +163,7 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
             currentSatisfaction={client.satisfaction}
           />
 
-          <ImportPanel clientId={client.id} aiAvailable={await aiUsable()} />
+          <ImportPanel clientId={client.id} />
 
           <Card>
             <CardHeader

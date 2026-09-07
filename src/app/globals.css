@@ -69,6 +69,28 @@ body {
   a[href]::after {
     content: '';
   }
+
+  /* Une balance imprimée doit tenir dans la largeur de la page : le tableau
+     défile à l'écran, il ne peut pas défiler sur papier. */
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  table {
+    min-width: 0 !important;
+    font-size: 10px;
+  }
+
+  /* Un guide imprimé ne doit rien cacher : les blocs dépliables sortent
+     ouverts, sinon le PDF perd la moitié de son contenu. */
+  .guide-toggle-body {
+    display: block !important;
+  }
+
+  .guide-part,
+  .guide-section {
+    break-inside: avoid-page;
+  }
 }
 
 /* Repère de focus uniforme : l'outil se pilote beaucoup au clavier. */
@@ -77,4 +99,14 @@ body {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+}
+
+/* Blocs dépliables du guide : masqués par classe plutôt que par `hidden`,
+   pour que l'impression puisse les rouvrir d'une seule règle. */
+.guide-toggle-body {
+  display: none;
+}
+
+.guide-toggle[data-open='true'] .guide-toggle-body {
+  display: block;
 }

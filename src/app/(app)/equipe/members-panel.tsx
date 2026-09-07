@@ -11,7 +11,7 @@ import {
   UserX,
 } from 'lucide-react'
 import { ROLE_LABELS, roleAtLeast } from '@/lib/constants'
-import { formatDate, initials } from '@/lib/utils'
+import { initials } from '@/lib/utils'
 import {
   Badge,
   Button,
@@ -106,8 +106,8 @@ export function MembersPanel({
             </div>
 
             <p className="text-xs text-muted">
-              Le mot de passe est généré et affiché une seule fois — il n'existe
-              ensuite qu'en version hachée. Transmettez-le par un canal sûr.
+              Le mot de passe est généré et affiché une seule fois — il n’existe
+              ensuite qu’en version hachée. Transmettez-le par un canal sûr.
             </p>
 
             <div className="flex justify-end gap-2">

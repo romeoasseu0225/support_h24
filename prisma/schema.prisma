@@ -568,3 +568,46 @@ model ProactiveAlert {
   @@index([clientId])
   @@index([detectedOn])
 }
+
+// ------------------------------------------------- Agrégat financier quotidien
+
+/// Photographie quotidienne de l'activité d'un compte marchand, recopiée depuis
+/// `bpay_bd` dans notre propre base.
+///
+/// Elle existe pour une raison mesurée : agréger `transactions` à la volée coûte
+/// ~7 s sur trente jours et dépasse le plafond d'exécution de la base au-delà de
+/// quatre-vingt-dix. Aucune vue par mois ou par année n'était donc possible en
+/// lecture directe. Comme une journée passée ne change plus, elle se calcule une
+/// fois et se relit ensuite instantanément ; seuls les jours récents sont
+/// rafraîchis.
+model MerchantDaily {
+  merchantId Int
+  day        DateTime @db.Date
+  /// Agrégateur ayant traité la transaction ; « inconnu » quand la colonne est
+  /// nulle. Conservé dans la clé parce que le coût fournisseur se recalcule à
+  /// la lecture, avec les taux du moment : figer un coût dans l'historique le
+  /// rendrait faux dès la première renégociation.
+  provider   String   @db.VarChar(60)
+  /// « depot » ou « retrait ».
+  type       String   @db.VarChar(20)
+
+  transactions Int @default(0)
+  successes    Int @default(0)
+  failures     Int @default(0)
+  pending      Int @default(0)
+
+  /// Montant encaissé (transactions abouties).
+  volume            Float @default(0)
+  /// Commissions facturées au marchand.
+  commission        Float @default(0)
+  /// Commissions qu'auraient rapportées les transactions échouées.
+  commissionLost    Float @default(0)
+  /// Transactions abouties facturées à un taux nul.
+  zeroRateSuccesses Int   @default(0)
+
+  syncedAt DateTime @updatedAt
+
+  @@id([merchantId, day, provider, type])
+  @@index([day])
+  @@index([merchantId, day])
+}

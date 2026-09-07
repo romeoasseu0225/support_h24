@@ -13,8 +13,6 @@ import {
   slackAlertsEnabled,
   translateSlackError,
   verifySlackCredentials,
-  detectSlackMode,
-  translateWebhookError,
 } from '../src/lib/channels/slack'
 import { notifyNewFollowUps } from '../src/lib/notify'
 import { db } from '../src/lib/db'

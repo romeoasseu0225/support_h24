@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useEffect, useRef, useState } from 'react'
+import { useActionState, useRef, useState } from 'react'
 import { AlertCircle, Check, LoaderCircle, PenLine } from 'lucide-react'
 import type { Satisfaction, Stage } from '@prisma/client'
 import {
@@ -30,25 +30,33 @@ export function ContactForm({
   currentStage: Stage
   currentSatisfaction: Satisfaction | null
 }) {
-  const [state, formAction, pending] = useActionState<ActionState, FormData>(
-    logContact,
-    {},
-  )
   const [expanded, setExpanded] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
 
-  useEffect(() => {
-    if (state.ok) {
+  /**
+   * Vider le formulaire et replier les champs avancés se fait à la retombée de
+   * l'action, et non dans un effet qui observerait `state.ok` : un contact
+   * enregistré est un évènement, pas un état à synchroniser.
+   */
+  const submit = async (previous: ActionState, formData: FormData) => {
+    const result = await logContact(previous, formData)
+    if (result.ok) {
       formRef.current?.reset()
       setExpanded(false)
     }
-  }, [state.ok])
+    return result
+  }
+
+  const [state, formAction, pending] = useActionState<ActionState, FormData>(
+    submit,
+    {},
+  )
 
   return (
     <Card className="border-primary/25 bg-primary-soft/40 p-5">
       <div className="mb-3 flex items-center gap-2">
         <PenLine className="size-4 text-primary" />
-        <h2 className="text-sm font-semibold text-ink">J'ai eu un contact</h2>
+        <h2 className="text-sm font-semibold text-ink">J’ai eu un contact</h2>
       </div>
 
       <form ref={formRef} action={formAction} className="space-y-4">

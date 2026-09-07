@@ -115,14 +115,14 @@ export function SlackSettings({
                 api.slack.com/apps
               </a>
               , ouvrez votre application →{' '}
-              <em>Incoming Webhooks</em> → activez l'option.
+              <em>Incoming Webhooks</em> → activez l’option.
             </li>
             <li>
               <em>Add New Webhook to Workspace</em>, puis choisissez le canal qui
               recevra les alertes.
             </li>
             <li>
-              Copiez l'URL obtenue (
+              Copiez l’URL obtenue (
               <code className="text-ink">
                 https://hooks.slack.com/services/…
               </code>
@@ -132,7 +132,7 @@ export function SlackSettings({
           <p className="mt-1.5 text-xs">
             Le canal est figé à la création du webhook : le champ « identifiant
             du canal » ne sert alors à rien. Cette URL vaut mot de passe —
-            quiconque l'obtient peut écrire dans le canal. Elle est chiffrée en
+            quiconque l’obtient peut écrire dans le canal. Elle est chiffrée en
             base.
           </p>
         </div>
@@ -140,13 +140,13 @@ export function SlackSettings({
         <details>
           <summary className="cursor-pointer font-medium text-ink">
             Ou avec un jeton de bot (permet de changer de canal sans refaire
-            l'URL)
+            l’URL)
           </summary>
           <ol className="mt-1.5 list-decimal space-y-1 pl-4">
             <li>
               Ajoutez la permission{' '}
-              <code className="text-ink">chat:write</code> à l'application, puis
-              installez-la sur l'espace de travail.
+              <code className="text-ink">chat:write</code> à l’application, puis
+              installez-la sur l’espace de travail.
             </li>
             <li>
               Copiez le <em>Bot User OAuth Token</em> (
@@ -155,10 +155,10 @@ export function SlackSettings({
             <li>
               Invitez le bot dans le canal :{' '}
               <code className="text-ink">/invite @votre-app</code> — sans ça,
-              l'envoi échoue.
+              l’envoi échoue.
             </li>
             <li>
-              Renseignez l'identifiant du canal (menu du canal →{' '}
+              Renseignez l’identifiant du canal (menu du canal →{' '}
               <em>Copier le lien</em>, la partie commençant par C).
             </li>
           </ol>
@@ -270,7 +270,7 @@ export function SlackSettings({
               Activer les alertes Slack
             </span>
             <span className="block text-xs text-muted">
-              Décoché, rien n'est envoyé — la configuration reste enregistrée.
+              Décoché, rien n’est envoyé — la configuration reste enregistrée.
             </span>
           </span>
         </label>

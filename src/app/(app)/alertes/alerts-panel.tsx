@@ -236,7 +236,7 @@ function AlertCard({
           </Select>
           {!alert.client ? (
             <span className="text-xs text-muted">
-              Sans rattachement, l'envoi ne sera pas enregistré comme contact.
+              Sans rattachement, l’envoi ne sera pas enregistré comme contact.
             </span>
           ) : null}
         </div>
@@ -279,7 +279,7 @@ function AlertCard({
             </div>
           ) : (
             <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
-              Contacter le client n'est pas recommandé ici — traitez en interne.
+              Contacter le client n’est pas recommandé ici — traitez en interne.
             </p>
           )}
 

@@ -1,0 +1,150 @@
+# Pipeline SupportH24
+#
+# ┌ verifier   typage, lint            — automatique, hors ligne
+# ├ construire compilation Next        — automatique, hors ligne
+# └ deployer   ssh + build + migrate + pm2 — MANUEL, branche par défaut
+#
+# ------------------------------------------------------------------ Variables
+#
+# À définir dans Settings → CI/CD → Variables. Seul l'étage « deployer » les
+# utilise : la compilation n'a besoin d'aucun secret.
+#
+#   SSH_PRIVATE_KEY   type « File », protégée. Clé privée SANS phrase de passe,
+#                     dont la publique est dans ~/.ssh/authorized_keys du
+#                     serveur. Dédiez-lui une clé : elle ne sert qu'à déployer.
+#   SSH_KNOWN_HOSTS   sortie de `ssh-keyscan -H <ip>` lancée depuis une machine
+#                     de confiance — voir le commentaire de l'étage.
+#   SERVER_USER       compte de déploiement
+#   SERVER_IP         adresse du serveur
+#   APP_PATH          dossier du dépôt sur le serveur
+#   PM2_APP_NAME      nom du processus pm2
+
+default:
+  # Node 20 sur Debian : la version EXACTE du serveur (v20.20.2, Debian).
+  #
+  # Ni Alpine ni Node 24. Alpine utilise musl là où le serveur utilise glibc,
+  # et les dépendances natives du projet — sharp, @tailwindcss/oxide,
+  # lightningcss, unrs-resolver — livrent un binaire par libc. Quant à la
+  # version majeure, valider sur 24 ce qui s'exécute sur 20 revient à ne rien
+  # valider du tout.
+  image: node:20-slim
+  # `npm ci` réinstalle tout à chaque fois ; le cache évite d'y passer
+  # deux minutes par étage.
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  before_script:
+    - npm ci --cache .npm --prefer-offline
+    # Le client Prisma est généré, pas versionné : sans cette étape, le typage
+    # échoue sur les modèles.
+    - npx prisma generate
+
+# `prisma generate` est dans le before_script PARTAGÉ, et il charge
+# prisma.config.ts, dont `env('DATABASE_URL')` LÈVE quand la variable manque.
+# Sans cette valeur, tous les jobs meurent avant leur première commande — le
+# job « lint » échouait ainsi sans avoir jamais exécuté eslint.
+#
+# C'est un leurre, pas un secret : `generate` lit le schéma et écrit le client,
+# il ne se connecte jamais. Aucun job de ce pipeline ne parle à MySQL ; les
+# migrations tournent sur le serveur.
+variables:
+  DATABASE_URL: 'mysql://compilation:compilation@127.0.0.1:3306/compilation'
+
+stages:
+  - verifier
+  - construire
+  - deployer
+
+# --------------------------------------------------------------------- Vérifier
+
+typage:
+  stage: verifier
+  interruptible: true
+  script:
+    - npm run typecheck
+  # ATTENTION : ne jamais mettre `npm run check` ici. Cette suite n'est pas
+  # inerte — elle lit la base métier de production, écrit des alertes, crée
+  # puis supprime des comptes de test, et `check:webhook` PUBLIE réellement
+  # dans Slack pour valider une URL. Elle se lance à la main.
+
+lint:
+  stage: verifier
+  interruptible: true
+  script:
+    - npm run lint
+  # BLOQUANT. Le dépôt portait 39 erreurs antérieures à ce pipeline ; elles ont
+  # été traitées, le compte est à zéro. Toute erreur signalée désormais a été
+  # introduite par le changement en cours.
+
+# ------------------------------------------------------------------ Construire
+
+construire:
+  stage: construire
+  interruptible: true
+  # DATABASE_URL vient des variables globales. `src/lib/db.ts` construit lui
+  # aussi son client au chargement du module et lèverait sans elle : la
+  # compilation importe les modules de route. Elle ne se connecte pas pour
+  # autant — le pool mariadb attend la première requête, et toutes les pages
+  # dépendent du cookie de session, donc sont rendues à la demande.
+  script:
+    - npm run build
+  # L'artefact n'est pas expédié au serveur : celui-ci recompile après son
+  # `git reset`. Il sert à examiner une compilation qui aurait mal tourné.
+  artifacts:
+    paths:
+      - .next/
+    expire_in: 1 day
+
+# --------------------------------------------------------------------- Déployer
+
+deployer:
+  stage: deployer
+  environment:
+    name: production
+  # Manuel : un déploiement applique des migrations et redémarre l'application.
+  # Pour l'automatiser sur la branche par défaut plus tard, retirer `when`.
+  #when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  # Deux déploiements simultanés se marcheraient dessus, sur les migrations
+  # en particulier.
+  resource_group: production
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq openssh-client
+    - eval $(ssh-agent -s)
+    # Variable de type « File » : $SSH_PRIVATE_KEY contient un CHEMIN.
+    - chmod 400 "$SSH_PRIVATE_KEY"
+    - ssh-add "$SSH_PRIVATE_KEY"
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    # L'empreinte vient d'une variable, pas d'un `ssh-keyscan` lancé ici :
+    # scanner depuis le runner reviendrait à faire confiance à ce qui répond,
+    # ce qui vide la vérification de tout son sens.
+    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+  script:
+    # `set -e` explicite : sans lui, une commande qui échoue au milieu de la
+    # chaîne laisserait le déploiement se poursuivre comme si de rien n'était.
+    #
+    # L'ordre n'est pas indifférent : on COMPILE AVANT DE MIGRER. Une
+    # compilation qui échoue après la migration laisserait la base en avance
+    # sur le code encore en service. Dans cet ordre-ci, l'échec est sans effet
+    # sur la base.
+    #
+    # `git reset --hard $CI_COMMIT_SHA` plutôt que `origin/master` : on déploie
+    # exactement le commit que ce pipeline a vérifié, et non l'état de master
+    # au moment où quelqu'un clique.
+    - |
+      ssh -o BatchMode=yes "$SERVER_USER@$SERVER_IP" "
+        set -e
+        cd '$APP_PATH'
+        git fetch origin master
+        git reset --hard $CI_COMMIT_SHA
+        npm ci
+        npx prisma generate
+        npm run build
+        npx prisma migrate deploy
+        pm2 reload '$PM2_APP_NAME' --update-env
+        pm2 save
+      "

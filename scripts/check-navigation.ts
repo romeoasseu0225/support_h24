@@ -10,6 +10,8 @@ import bcrypt from 'bcryptjs'
 import type { Role } from '@prisma/client'
 import { db } from '../src/lib/db'
 
+import { secureCookies } from '../src/lib/cookie-policy'
+
 let failures = 0
 
 function check(label: string, passed: boolean, detail = '') {
@@ -55,6 +57,35 @@ async function get(path: string, cookie: string) {
 async function main() {
   try {
     // ------------------------------------------------- Super administrateur
+    // ------------------------------------------------- Drapeau Secure du cookie
+    //
+    // Un cookie `Secure` posé sur du HTTP simple est rejeté par le navigateur :
+    // la connexion réussit, le cookie disparaît, et chaque page renvoie vers
+    // l'écran de connexion. Le critère doit donc être le protocole servi, pas
+    // le mode de compilation.
+    check(
+      'Cookie non-Secure quand APP_URL est en HTTP',
+      secureCookies('http://158.158.16.228:81', 'production') === false,
+      'sinon la session est perdue à chaque navigation',
+    )
+    check(
+      'Cookie Secure quand APP_URL est en HTTPS',
+      secureCookies('https://support.bpay.com', 'production') === true,
+    )
+    check(
+      'HTTPS reconnu même en développement',
+      secureCookies('https://support.bpay.com', 'development') === true,
+    )
+    check(
+      'Sans APP_URL, on retombe sur NODE_ENV',
+      secureCookies(undefined, 'production') === true &&
+        secureCookies(undefined, 'development') === false,
+    )
+    check(
+      'APP_URL mal formée ne fait pas échouer la connexion',
+      secureCookies('pas-une-url', 'production') === true,
+    )
+
     const superCookie = await sessionFor('SUPER_ADMIN')
     const superHome = await get('/', superCookie)
 
@@ -67,6 +98,10 @@ async function main() {
     check(
       'Super admin — l’onglet Équipe est visible',
       superHome.html.includes('/equipe'),
+    )
+    check(
+      'Super admin — l’onglet Rentabilité est visible',
+      superHome.html.includes('/rentabilite'),
     )
     check(
       'Super admin — voit les relances de toute l’équipe',
@@ -128,6 +163,16 @@ async function main() {
       !supportHome.html.includes('/equipe'),
     )
     check(
+      'Support — aucun onglet Rentabilité',
+      !supportHome.html.includes('/rentabilite'),
+    )
+    // Le guide, lui, est ouvert à tous : le réserver aux administrateurs
+    // reviendrait à le cacher à ceux qu'il forme.
+    check(
+      'Support — l’onglet Guide reste accessible',
+      supportHome.html.includes('/guide'),
+    )
+    check(
       'Support — ne voit que ses propres relances',
       supportHome.html.includes('Les clients qui vous sont assignés'),
     )
@@ -137,6 +182,15 @@ async function main() {
       'Support — la page Réglages lui est fermée',
       supportSettings.status === 307 || supportSettings.status === 302,
       String(supportSettings.status),
+    )
+
+    // Masquer l'onglet ne protège rien : l'URL reste devinable, et l'écran
+    // expose les marges de BPay et les taux reversés aux fournisseurs.
+    const supportMargins = await get('/rentabilite', supportCookie)
+    check(
+      'Support — la page Rentabilité lui est fermée, URL comprise',
+      supportMargins.status === 307 || supportMargins.status === 302,
+      String(supportMargins.status),
     )
   } finally {
     await db.session.deleteMany({ where: { userAgent: 'nav-test' } })

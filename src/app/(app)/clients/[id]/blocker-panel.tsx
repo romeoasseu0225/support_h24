@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useEffect, useRef, useState } from 'react'
+import { useActionState, useRef, useState } from 'react'
 import { Plus, ShieldAlert } from 'lucide-react'
 import type { Blocker } from '@prisma/client'
 import {
@@ -30,19 +30,29 @@ export function BlockerPanel({
   clientId: string
   blockers: BlockerWithAssignee[]
 }) {
-  const [state, formAction, pending] = useActionState<ActionState, FormData>(
-    createBlocker,
-    {},
-  )
   const [open, setOpen] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
 
-  useEffect(() => {
-    if (state.ok) {
+  /**
+   * Vider le formulaire et replier le panneau se fait ici, à la retombée de
+   * l'action, et non dans un effet qui observerait `state.ok`. Un envoi qui
+   * aboutit est un évènement ; un effet sert à synchroniser un état, pas à
+   * réagir à ce qui vient de se produire. Passer par l'effet relançait aussi
+   * un rendu en cascade à chaque succès.
+   */
+  const submit = async (previous: ActionState, formData: FormData) => {
+    const result = await createBlocker(previous, formData)
+    if (result.ok) {
       formRef.current?.reset()
       setOpen(false)
     }
-  }, [state.ok])
+    return result
+  }
+
+  const [state, formAction, pending] = useActionState<ActionState, FormData>(
+    submit,
+    {},
+  )
 
   const active = blockers.filter((b) => b.status !== 'RESOLVED')
   const resolved = blockers.filter((b) => b.status === 'RESOLVED')

@@ -12,7 +12,6 @@ import {
   Field,
   Input,
   Select,
-  Textarea,
 } from '@/components/ui'
 import {
   addGroupMember,

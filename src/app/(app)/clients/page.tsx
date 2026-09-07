@@ -1,11 +1,7 @@
 import Link from 'next/link'
 import { Building2, Plus } from 'lucide-react'
 import { listClientsPage } from '@/lib/queries'
-import {
-  CLIENT_TYPE_LABELS,
-  PIPELINE_STAGES,
-  STAGE_LABELS,
-} from '@/lib/constants'
+import { CLIENT_TYPE_LABELS, STAGE_LABELS } from '@/lib/constants'
 import { initials, plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui'
 import { ClientFilters } from './client-filters'

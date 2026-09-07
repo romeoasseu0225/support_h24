@@ -194,7 +194,7 @@ export function EmailSettings({
               Activer les envois par e-mail
             </span>
             <span className="block text-xs text-muted">
-              Décoché, la configuration est conservée mais rien n'est envoyé.
+              Décoché, la configuration est conservée mais rien n’est envoyé.
             </span>
           </span>
         </label>

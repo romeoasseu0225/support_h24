@@ -267,7 +267,7 @@ export default async function RapportPage({
 
                   {blocker.origin === 'AI' ? (
                     <p className="mt-1.5 rounded bg-primary-soft px-2 py-1 text-xs text-primary">
-                      Repéré par l'analyse de la conversation WhatsApp
+                      Repéré par l’analyse de la conversation WhatsApp
                       {blocker.analysis?.import
                         ? ` « ${blocker.analysis.import.fileName} » (${blocker.analysis.import.messageCount} messages)`
                         : ''}
@@ -315,9 +315,9 @@ export default async function RapportPage({
         ) : source === 'AI' ? (
           <section className="mt-6 border-t border-border pt-5">
             <p className="rounded-lg bg-subtle px-4 py-4 text-sm text-muted">
-              Aucune conversation WhatsApp n'a encore été importée pour ce
+              Aucune conversation WhatsApp n’a encore été importée pour ce
               client : ce rapport ne peut donc rien contenir. Importez un export
-              depuis la fiche client, puis lancez l'analyse.
+              depuis la fiche client, puis lancez l’analyse.
             </p>
           </section>
         ) : null}
