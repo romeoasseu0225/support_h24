@@ -9,9 +9,12 @@
 # À définir dans Settings → CI/CD → Variables. Seul l'étage « deployer » les
 # utilise : la compilation n'a besoin d'aucun secret.
 #
-#   SSH_PRIVATE_KEY   variable ORDINAIRE : son CONTENU est la clé, pas un chemin.
-#                     Protégée, sans phrase de passe, sa publique déposée dans
-#                     ~/.ssh/authorized_keys du serveur. Dédiez-lui une clé.
+#   SSH_PRIVATE_KEY_B64  RECOMMANDÉE. La clé privée ENTIÈRE — lignes BEGIN et
+#                     END comprises — encodée en base64, donc tenant sur une
+#                     seule ligne. Cette forme ne peut perdre ni saut de ligne
+#                     ni en-tête au collage, et elle survit au masquage.
+#   SSH_PRIVATE_KEY   Repli : la clé en clair, multiligne. Acceptée, mais elle
+#                     expose aux collages tronqués et aux retours chariot.
 #   SSH_KNOWN_HOSTS   sortie de `ssh-keyscan -H <ip>` lancée depuis une machine
 #                     de confiance — voir le commentaire de l'étage.
 #   SERVER_USER       compte de déploiement
@@ -124,53 +127,73 @@ deployer:
   before_script:
     - apt-get update -qq && apt-get install -y -qq openssh-client
     - eval $(ssh-agent -s)
-    # Variable ORDINAIRE : $SSH_PRIVATE_KEY porte la CLÉ elle-même, et non un
-    # chemin vers un fichier. Les traiter comme un chemin — `chmod 400`, puis
-    # `ssh-add "$SSH_PRIVATE_KEY"` — échouait dès la première commande : le job
-    # mourait avant d'avoir seulement tenté la connexion.
-    #
-    # Le `-` final n'est pas décoratif. Sans lui, ssh-add délaisse l'entrée
-    # standard pour aller chercher ~/.ssh/id_*, qui est vide sur un runner.
-    #
-    # `tr -d '\r'` : l'éditeur de variables de GitLab conserve les retours
-    # chariot d'un copier-coller venu de Windows, et ssh-add rejette alors la clé
-    # pour « invalid format » — un message qui ne désigne pas sa cause.
     - |
       # « error in libcrypto » ne distingue pas ses causes : clé vide, sauts de
-      # ligne perdus au collage et retours chariot Windows donnent tous ce même
-      # message. On les sépare ici, avant de tenter quoi que ce soit.
+      # ligne perdus au collage, retours chariot Windows, en-têtes BEGIN/END
+      # absents — toutes donnent ce même message, qui ne désigne rien.
       #
-      # Rien de secret ne sort dans le journal : un décompte, puis les trente
-      # premiers caractères, qui sont l'en-tête « -----BEGIN OPENSSH... ».
-      if [ -z "$SSH_PRIVATE_KEY" ]; then
-        echo "ECHEC : SSH_PRIVATE_KEY est vide dans ce job."
+      # Plutôt que de traiter ces cas un à un, on supprime leur cause commune :
+      # SSH_PRIVATE_KEY_B64 porte la clé encodée en base64, donc sur UNE ligne,
+      # sans espace ni retour chariot à perdre. C'est la voie recommandée, et
+      # la seule qui survive au masquage GitLab.
+      #
+      # SSH_PRIVATE_KEY reste acceptée pour ne casser aucune installation
+      # existante ; elle est simplement plus fragile.
+      umask 077
+      cle=/tmp/deploy_key
+      # Le fichier est retiré quoi qu'il arrive, succès comme échec : sans ce
+      # piège, un `exit 1` laissait la clé privée sur le disque du runner, en
+      # lecture seule — que l'exécution suivante ne pouvait alors plus écraser.
+      # `rm` d'abord, pour ne pas buter sur un reliquat d'un job précédent.
+      rm -f "$cle" /tmp/keyerr
+      trap 'rm -f "$cle" /tmp/keyerr' EXIT
+      if [ -n "$SSH_PRIVATE_KEY_B64" ]; then
+        origine=SSH_PRIVATE_KEY_B64
+        # Les espaces et sauts de ligne qu'un copier-coller ajoute sont sans
+        # effet sur le base64 une fois retirés.
+        printf '%s' "$SSH_PRIVATE_KEY_B64" | tr -d ' \n\r\t' | base64 -d > "$cle" 2>/dev/null || {
+          echo "ECHEC : SSH_PRIVATE_KEY_B64 n'est pas du base64 valide."
+          exit 1
+        }
+      elif [ -n "$SSH_PRIVATE_KEY" ]; then
+        origine=SSH_PRIVATE_KEY
+        # printf garantit le saut de ligne final qu'OpenSSH exige après END,
+        # et que GitLab retire souvent des valeurs.
+        printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$cle"
+      else
+        echo "ECHEC : ni SSH_PRIVATE_KEY_B64 ni SSH_PRIVATE_KEY n'a de valeur ici."
         echo
-        echo "Cause la plus frequente : la variable est « Protected » alors que"
-        echo "la branche master ne l'est pas. GitLab ne transmet alors AUCUNE"
-        echo "valeur, et ssh-add echoue sur une cle de longueur nulle."
-        echo
-        echo "Corriger l'un OU l'autre :"
+        echo "La variable existe peut-etre tout en n'arrivant pas : une variable"
+        echo "« Protected » n'est transmise qu'aux branches protegees. Si master"
+        echo "n'en est pas une, le job recoit une chaine vide."
         echo "  Settings > Repository > Protected branches : proteger master"
-        echo "  Settings > CI/CD > Variables : decocher « Protect variable »"
+        echo "  ou Settings > CI/CD > Variables : decocher « Protect variable »"
         exit 1
       fi
-      lignes=$(printf '%s' "$SSH_PRIVATE_KEY" | wc -l)
-      echo "cle : $(printf '%s' "$SSH_PRIVATE_KEY" | wc -c) octets, $lignes saut(s) de ligne"
-      # head -c borne la sortie a 30 OCTETS au total. `cut -c1-30` bornait par
-      # LIGNE : sur une cle multiligne il en aurait recopie 30 caracteres par
-      # ligne dans le journal du job, soit l'essentiel du secret.
-      echo "debut : $(printf '%s' "$SSH_PRIVATE_KEY" | head -c 30)"
-      if [ "$lignes" -eq 0 ]; then
+      chmod 400 "$cle"
+      # Journal sans secret : des décomptes, la présence des en-têtes, et les
+      # 32 premiers OCTETS — soit « -----BEGIN OPENSSH PRIVATE KEY-- ».
+      # `head -c` borne sur le flux entier ; `cut -c` bornerait par LIGNE et
+      # recopierait 32 caractères de chacune, c'est-à-dire la clé.
+      echo "origine : $origine"
+      echo "taille  : $(wc -c < "$cle") octets, $(wc -l < "$cle") ligne(s)"
+      echo "BEGIN   : $(grep -c -- '-----BEGIN' "$cle" || true)"
+      echo "END     : $(grep -c -- '-----END' "$cle" || true)"
+      echo "debut   : $(head -c 32 "$cle")"
+      # ssh-keygen -y nomme le défaut là où ssh-add répond « error in libcrypto ».
+      if ! ssh-keygen -y -f "$cle" > /dev/null 2>/tmp/keyerr; then
         echo
-        echo "ECHEC : la cle ne contient aucun saut de ligne."
-        echo "Le champ de saisie les a perdus. Recollez la cle ENTIERE,"
-        echo "en-tetes BEGIN et END compris, dans Settings > CI/CD > Variables,"
-        echo "type « Variable » — surtout pas « Masked », qui refuse le multiligne."
+        echo "ECHEC : la cle n'est pas exploitable. OpenSSH dit :"
+        cat /tmp/keyerr
+        echo
+        echo "Le remede sur : reencoder la cle ENTIERE en base64, sur une ligne."
+        echo "Depuis la machine qui detient le fichier :"
+        echo "  base64 -w0 gitlab_deploy_key        # Linux/macOS"
+        echo "  [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path cle)))"
+        echo "puis coller le resultat dans SSH_PRIVATE_KEY_B64."
         exit 1
       fi
-      # printf plutot que echo : il garantit UN saut de ligne final, qu'OpenSSH
-      # exige apres la ligne END et que GitLab retire souvent des valeurs.
-      printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+      ssh-add "$cle"
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
     # L'empreinte vient d'une variable, pas d'un `ssh-keyscan` lancé ici :
     # scanner depuis le runner reviendrait à faire confiance à ce qui répond,
