@@ -14,7 +14,7 @@ function adapterConfig() {
 
   const url = new URL(raw)
   const sslMode = url.searchParams.get('sslaccept')
-  const isLocalDatabase = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+  const isLocal = url.hostname === '127.0.0.1' || url.hostname === 'localhost'
 
   return {
     host: url.hostname,
@@ -22,8 +22,8 @@ function adapterConfig() {
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: url.pathname.slice(1),
-    // Azure Database for MySQL impose TLS.
-    ssl: isLocalDatabase
+    // Azure Database for MySQL impose TLS, contrairement à notre MySQL local.
+    ssl: isLocal
       ? false
       : sslMode === 'accept_invalid_certs'
         ? { rejectUnauthorized: false }

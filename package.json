@@ -7,10 +7,10 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate --config prisma.config.ts && next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "prisma generate --config prisma.config.ts && next typegen && tsc --noEmit",
     "seed": "tsx prisma/seed.ts",
     "smoke": "tsx scripts/smoke.ts",
     "db:migrate": "prisma migrate dev",
