@@ -147,8 +147,8 @@ deployer:
       # piège, un `exit 1` laissait la clé privée sur le disque du runner, en
       # lecture seule — que l'exécution suivante ne pouvait alors plus écraser.
       # `rm` d'abord, pour ne pas buter sur un reliquat d'un job précédent.
-      rm -f "$cle" /tmp/keyerr
-      trap 'rm -f "$cle" /tmp/keyerr' EXIT
+      rm -f "$cle" "$cle.rebati" /tmp/keyerr
+      trap 'rm -f "$cle" "$cle.rebati" /tmp/keyerr' EXIT
       if [ -n "$SSH_PRIVATE_KEY_B64" ]; then
         origine=SSH_PRIVATE_KEY_B64
         # Les espaces et sauts de ligne qu'un copier-coller ajoute sont sans
@@ -171,6 +171,27 @@ deployer:
         echo "  Settings > Repository > Protected branches : proteger master"
         echo "  ou Settings > CI/CD > Variables : decocher « Protect variable »"
         exit 1
+      fi
+      # Les deux lignes d'encadrement manquent parfois : un copier-coller qui
+      # sélectionne le corps sans BEGIN ni END produit une valeur non vide,
+      # correctement découpée en lignes, et pourtant illisible pour OpenSSH.
+      #
+      # La détection ne devine rien : `b3BlbnNzaC1rZXktdjEA` est le base64 de
+      # « openssh-key-v1 », le nombre magique que porte toute clé OpenSSH. Sa
+      # présence en tête identifie le corps sans ambiguïté, et `ssh-keygen -y`
+      # valide ensuite le résultat : une reconstruction erronée serait rejetée
+      # quelques lignes plus bas plutôt que silencieusement acceptée.
+      if ! grep -q -- '-----BEGIN' "$cle" && [ "$(head -c 20 "$cle")" = "b3BlbnNzaC1rZXktdjEA" ]; then
+        echo "AVERTISSEMENT : la valeur fournie n'a pas ses lignes BEGIN/END."
+        echo "Le corps est bien celui d'une cle OpenSSH ; les en-tetes sont"
+        echo "reconstruits pour ce job. Corrigez tout de meme la variable :"
+        echo "renseignez SSH_PRIVATE_KEY_B64 avec base64 -w0 sur le fichier."
+        {
+          echo "-----BEGIN OPENSSH PRIVATE KEY-----"
+          cat "$cle"
+          echo "-----END OPENSSH PRIVATE KEY-----"
+        } > "$cle.rebati"
+        mv "$cle.rebati" "$cle"
       fi
       chmod 400 "$cle"
       # Journal sans secret : des décomptes, la présence des en-têtes, et les
