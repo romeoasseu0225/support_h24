@@ -9,9 +9,9 @@
 # À définir dans Settings → CI/CD → Variables. Seul l'étage « deployer » les
 # utilise : la compilation n'a besoin d'aucun secret.
 #
-#   SSH_PRIVATE_KEY   type « File », protégée. Clé privée SANS phrase de passe,
-#                     dont la publique est dans ~/.ssh/authorized_keys du
-#                     serveur. Dédiez-lui une clé : elle ne sert qu'à déployer.
+#   SSH_PRIVATE_KEY   variable ORDINAIRE : son CONTENU est la clé, pas un chemin.
+#                     Protégée, sans phrase de passe, sa publique déposée dans
+#                     ~/.ssh/authorized_keys du serveur. Dédiez-lui une clé.
 #   SSH_KNOWN_HOSTS   sortie de `ssh-keyscan -H <ip>` lancée depuis une machine
 #                     de confiance — voir le commentaire de l'étage.
 #   SERVER_USER       compte de déploiement
@@ -108,16 +108,34 @@ deployer:
   # Pour l'automatiser sur la branche par défaut plus tard, retirer `when`.
   #when: manual
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    # `master` est NOMMÉE, et non déduite de $CI_DEFAULT_BRANCH. La branche de
+    # production est déjà écrite en dur dans le script — `git fetch origin
+    # master` — donc la déduire ici n'apportait aucune souplesse, seulement un
+    # couplage à un réglage GitLab invisible depuis le dépôt.
+    #
+    # Le défaut n'est pas théorique : si la branche par défaut du projet n'est
+    # pas `master`, la règle ne vaut jamais vrai. Le pipeline passe alors au
+    # VERT sans que `deployer` ait seulement existé, et la production reste à
+    # une version ancienne — un échec silencieux, le plus coûteux de tous.
+    - if: $CI_COMMIT_BRANCH == "master"
   # Deux déploiements simultanés se marcheraient dessus, sur les migrations
   # en particulier.
   resource_group: production
   before_script:
     - apt-get update -qq && apt-get install -y -qq openssh-client
     - eval $(ssh-agent -s)
-    # Variable de type « File » : $SSH_PRIVATE_KEY contient un CHEMIN.
-    - chmod 400 "$SSH_PRIVATE_KEY"
-    - ssh-add "$SSH_PRIVATE_KEY"
+    # Variable ORDINAIRE : $SSH_PRIVATE_KEY porte la CLÉ elle-même, et non un
+    # chemin vers un fichier. Les traiter comme un chemin — `chmod 400`, puis
+    # `ssh-add "$SSH_PRIVATE_KEY"` — échouait dès la première commande : le job
+    # mourait avant d'avoir seulement tenté la connexion.
+    #
+    # Le `-` final n'est pas décoratif. Sans lui, ssh-add délaisse l'entrée
+    # standard pour aller chercher ~/.ssh/id_*, qui est vide sur un runner.
+    #
+    # `tr -d '\r'` : l'éditeur de variables de GitLab conserve les retours
+    # chariot d'un copier-coller venu de Windows, et ssh-add rejette alors la clé
+    # pour « invalid format » — un message qui ne désigne pas sa cause.
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
     # L'empreinte vient d'une variable, pas d'un `ssh-keyscan` lancé ici :
     # scanner depuis le runner reviendrait à faire confiance à ce qui répond,
