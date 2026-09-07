@@ -129,8 +129,8 @@ deployer:
     - eval $(ssh-agent -s)
     - |
       # « error in libcrypto » ne distingue pas ses causes : clé vide, sauts de
-      # ligne perdus au collage, retours chariot Windows, en-têtes BEGIN/END
-      # absents — toutes donnent ce même message, qui ne désigne rien.
+      # ligne perdus au collage, en-têtes BEGIN/END absents, retours chariot —
+      # toutes donnent ce même message, qui ne désigne rien.
       #
       # Plutôt que de traiter ces cas un à un, on supprime leur cause commune :
       # SSH_PRIVATE_KEY_B64 porte la clé encodée en base64, donc sur UNE ligne,
@@ -186,11 +186,10 @@ deployer:
         echo "ECHEC : la cle n'est pas exploitable. OpenSSH dit :"
         cat /tmp/keyerr
         echo
-        echo "Le remede sur : reencoder la cle ENTIERE en base64, sur une ligne."
-        echo "Depuis la machine qui detient le fichier :"
-        echo "  base64 -w0 gitlab_deploy_key        # Linux/macOS"
-        echo "  [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path cle)))"
-        echo "puis coller le resultat dans SSH_PRIVATE_KEY_B64."
+        echo "Remede : reencoder la cle ENTIERE en base64, sur une seule ligne."
+        echo "Sur la machine qui detient le fichier de cle :"
+        echo "  base64 -w0 ~/.ssh/gitlab_deploy_key"
+        echo "Coller la ligne obtenue dans SSH_PRIVATE_KEY_B64, type Variable."
         exit 1
       fi
       ssh-add "$cle"
