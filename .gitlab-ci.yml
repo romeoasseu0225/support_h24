@@ -9,16 +9,11 @@
 # À définir dans Settings → CI/CD → Variables. Seul l'étage « deployer » les
 # utilise : la compilation n'a besoin d'aucun secret.
 #
-#   SSH_PRIVATE_KEY_B64  RECOMMANDÉE. La clé privée ENTIÈRE — lignes BEGIN et
-#                     END comprises — encodée en base64, donc tenant sur une
-#                     seule ligne. Cette forme ne peut perdre ni saut de ligne
-#                     ni en-tête au collage, et elle survit au masquage.
-#   SSH_PRIVATE_KEY   Repli : la clé en clair, multiligne. Acceptée, mais elle
-#                     expose aux collages tronqués et aux retours chariot.
-#   SSH_KNOWN_HOSTS   sortie de `ssh-keyscan -t ed25519 -H <ip>`, lancée depuis
-#                     une machine de confiance — voir le commentaire de
-#                     l'étage. `-t ed25519` la borne à UNE ligne : sans lui
-#                     elle en fait trois, qu'un collage peut amputer.
+#   SSH_PRIVATE_KEY   type « File », protégée. Clé privée SANS phrase de passe,
+#                     dont la publique est dans ~/.ssh/authorized_keys du
+#                     serveur. Dédiez-lui une clé : elle ne sert qu'à déployer.
+#   SSH_KNOWN_HOSTS   sortie de `ssh-keyscan -H <ip>` lancée depuis une machine
+#                     de confiance — voir le commentaire de l'étage.
 #   SERVER_USER       compte de déploiement
 #   SERVER_IP         adresse du serveur
 #   APP_PATH          dossier du dépôt sur le serveur
@@ -113,115 +108,21 @@ deployer:
   # Pour l'automatiser sur la branche par défaut plus tard, retirer `when`.
   #when: manual
   rules:
-    # `master` est NOMMÉE, et non déduite de $CI_DEFAULT_BRANCH. La branche de
-    # production est déjà écrite en dur dans le script — `git fetch origin
-    # master` — donc la déduire ici n'apportait aucune souplesse, seulement un
-    # couplage à un réglage GitLab invisible depuis le dépôt.
-    #
-    # Le défaut n'est pas théorique : si la branche par défaut du projet n'est
-    # pas `master`, la règle ne vaut jamais vrai. Le pipeline passe alors au
-    # VERT sans que `deployer` ait seulement existé, et la production reste à
-    # une version ancienne — un échec silencieux, le plus coûteux de tous.
-    - if: $CI_COMMIT_BRANCH == "master"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   # Deux déploiements simultanés se marcheraient dessus, sur les migrations
   # en particulier.
   resource_group: production
   before_script:
     - apt-get update -qq && apt-get install -y -qq openssh-client
     - eval $(ssh-agent -s)
-    - |
-      # « error in libcrypto » ne distingue pas ses causes : clé vide, sauts de
-      # ligne perdus au collage, en-têtes BEGIN/END absents, retours chariot —
-      # toutes donnent ce même message, qui ne désigne rien.
-      #
-      # Plutôt que de traiter ces cas un à un, on supprime leur cause commune :
-      # SSH_PRIVATE_KEY_B64 porte la clé encodée en base64, donc sur UNE ligne,
-      # sans espace ni retour chariot à perdre. C'est la voie recommandée, et
-      # la seule qui survive au masquage GitLab.
-      #
-      # SSH_PRIVATE_KEY reste acceptée pour ne casser aucune installation
-      # existante ; elle est simplement plus fragile.
-      umask 077
-      cle=/tmp/deploy_key
-      # Le fichier est retiré quoi qu'il arrive, succès comme échec : sans ce
-      # piège, un `exit 1` laissait la clé privée sur le disque du runner, en
-      # lecture seule — que l'exécution suivante ne pouvait alors plus écraser.
-      # `rm` d'abord, pour ne pas buter sur un reliquat d'un job précédent.
-      rm -f "$cle" /tmp/keyerr
-      trap 'rm -f "$cle" /tmp/keyerr' EXIT
-      if [ -n "$SSH_PRIVATE_KEY_B64" ]; then
-        origine=SSH_PRIVATE_KEY_B64
-        # Les espaces et sauts de ligne qu'un copier-coller ajoute sont sans
-        # effet sur le base64 une fois retirés.
-        printf '%s' "$SSH_PRIVATE_KEY_B64" | tr -d ' \n\r\t' | base64 -d > "$cle" 2>/dev/null || {
-          echo "ECHEC : SSH_PRIVATE_KEY_B64 n'est pas du base64 valide."
-          exit 1
-        }
-      elif [ -n "$SSH_PRIVATE_KEY" ]; then
-        origine=SSH_PRIVATE_KEY
-        # printf garantit le saut de ligne final qu'OpenSSH exige après END,
-        # et que GitLab retire souvent des valeurs.
-        printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$cle"
-      else
-        echo "ECHEC : ni SSH_PRIVATE_KEY_B64 ni SSH_PRIVATE_KEY n'a de valeur ici."
-        echo
-        echo "La variable existe peut-etre tout en n'arrivant pas : une variable"
-        echo "« Protected » n'est transmise qu'aux branches protegees. Si master"
-        echo "n'en est pas une, le job recoit une chaine vide."
-        echo "  Settings > Repository > Protected branches : proteger master"
-        echo "  ou Settings > CI/CD > Variables : decocher « Protect variable »"
-        exit 1
-      fi
-      chmod 400 "$cle"
-      # Journal sans secret : des décomptes, la présence des en-têtes, et les
-      # 32 premiers OCTETS — soit « -----BEGIN OPENSSH PRIVATE KEY-- ».
-      # `head -c` borne sur le flux entier ; `cut -c` bornerait par LIGNE et
-      # recopierait 32 caractères de chacune, c'est-à-dire la clé.
-      echo "origine : $origine"
-      echo "taille  : $(wc -c < "$cle") octets, $(wc -l < "$cle") ligne(s)"
-      echo "BEGIN   : $(grep -c -- '-----BEGIN' "$cle" || true)"
-      echo "END     : $(grep -c -- '-----END' "$cle" || true)"
-      echo "debut   : $(head -c 32 "$cle")"
-      # ssh-keygen -y nomme le défaut là où ssh-add répond « error in libcrypto ».
-      if ! ssh-keygen -y -f "$cle" > /dev/null 2>/tmp/keyerr; then
-        echo
-        echo "ECHEC : la cle n'est pas exploitable. OpenSSH dit :"
-        cat /tmp/keyerr
-        echo
-        echo "Remede : reencoder la cle ENTIERE en base64, sur une seule ligne."
-        echo "Sur la machine qui detient le fichier de cle :"
-        echo "  base64 -w0 ~/.ssh/gitlab_deploy_key"
-        echo "Coller la ligne obtenue dans SSH_PRIVATE_KEY_B64, type Variable."
-        exit 1
-      fi
-      ssh-add "$cle"
+    # Variable de type « File » : $SSH_PRIVATE_KEY contient un CHEMIN.
+    - chmod 400 "$SSH_PRIVATE_KEY"
+    - ssh-add "$SSH_PRIVATE_KEY"
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
     # L'empreinte vient d'une variable, pas d'un `ssh-keyscan` lancé ici :
     # scanner depuis le runner reviendrait à faire confiance à ce qui répond,
     # ce qui vide la vérification de tout son sens.
-    - |
-      # Même fragilité que la clé, et même traitement : une valeur vide ou
-      # amputée produit ici « Host key verification failed », qui ne dit pas
-      # davantage sa cause. `BatchMode=yes` interdit la question interactive,
-      # donc rien ne rattrape une empreinte absente.
-      if [ -z "$SSH_KNOWN_HOSTS" ]; then
-        echo "ECHEC : SSH_KNOWN_HOSTS est vide dans ce job."
-        echo
-        echo "Cette variable porte l'empreinte du serveur, sans laquelle ssh"
-        echo "refuse de se connecter en mode non interactif. L'obtenir ainsi,"
-        echo "depuis une machine de confiance :"
-        echo "  ssh-keyscan -t ed25519 -H $SERVER_IP"
-        echo
-        echo "Une SEULE ligne, grace a -t ed25519 : sans lui ssh-keyscan en"
-        echo "renvoie trois, et un collage multiligne se perd comme le reste."
-        echo
-        echo "Si la variable est bien definie, elle est probablement « Protected »"
-        echo "alors que master n'est pas une branche protegee."
-        exit 1
-      fi
-      printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
-      chmod 644 ~/.ssh/known_hosts
-      echo "empreintes : $(wc -l < ~/.ssh/known_hosts) ligne(s)"
+    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
   script:
     # `set -e` explicite : sans lui, une commande qui échoue au milieu de la
     # chaîne laisserait le déploiement se poursuivre comme si de rien n'était.
