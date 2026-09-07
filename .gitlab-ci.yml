@@ -4,7 +4,7 @@
 # ├ construire compilation Next        — automatique, hors ligne
 # └ deployer   ssh + build + migrate + pm2 — MANUEL, branche par défaut
 #
-# ------------------------------------------------------------------ Variables
+# ------------------------------------------------------------------
 #
 # À définir dans Settings → CI/CD → Variables. Seul l'étage « deployer » les
 # utilise : la compilation n'a besoin d'aucun secret.
