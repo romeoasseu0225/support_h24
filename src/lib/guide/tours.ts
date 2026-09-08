@@ -157,10 +157,9 @@ export const VISITES: Visite[] = [
       },
       {
         ancre: 'relances.equipe',
-        titre: 'Le reste de l’équipe',
+        titre: 'Le reste du portefeuille',
         texte:
-          'Visible des administrateurs seulement. Utile pour repérer un portefeuille qui prend du retard avant que le client ne s’en aperçoive, et redistribuer si besoin.',
-        facultative: true,
+          'Les relances des autres, et celles que personne ne porte encore — repérables à leur mention « Non assigné » en rouge. Cette carte est visible de tous, volontairement : une relance oubliée ne doit dépendre de personne pour être vue.',
       },
       {
         ancre: 'relances.balayage',

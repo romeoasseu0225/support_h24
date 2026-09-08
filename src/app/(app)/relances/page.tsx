@@ -26,7 +26,13 @@ export default async function RelancesPage() {
     db.followUpTask.findMany({
       where: {
         status: { in: ['OPEN', 'ESCALATED'] },
-        NOT: { assigneeId: user.id },
+        // `NOT: { assigneeId: user.id }` paraît équivalent et ne l'est pas.
+        // En SQL, `NOT (NULL = 'x')` ne vaut pas « vrai » mais « inconnu » :
+        // une relance sans responsable échappait aux DEUX listes, alors que la
+        // pastille du menu la comptait. Cent relances annoncées, une page vide,
+        // et aucune erreur nulle part — exactement ce que cette carte prétend
+        // empêcher.
+        OR: [{ assigneeId: null }, { assigneeId: { not: user.id } }],
       },
       orderBy: [{ status: 'desc' }, { dueAt: 'asc' }],
       include: {
@@ -75,8 +81,8 @@ export default async function RelancesPage() {
 
         <Card data-tour="relances.equipe">
           <CardHeader
-            title="Reste de l'équipe"
-            description="Visible de tous : une relance oubliée ne doit pas rester invisible."
+            title="Reste du portefeuille"
+            description="Les relances des autres, et celles que personne ne porte encore. Visible de tous : une relance oubliée ne doit pas rester invisible."
           />
           {others.length === 0 ? (
             <EmptyState
