@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/auth'
 import { ROLE_LABELS, roleAtLeast } from '@/lib/constants'
 import { initials } from '@/lib/utils'
 import { SidebarNav, type NavItem } from '@/components/sidebar-nav'
+import { VisiteGuidee } from '@/components/tour'
 import { logout } from './actions'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -47,7 +48,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     items.push({ href: '/reglages', label: 'Réglages', icon: 'reglages' })
   }
 
+  // Le moteur des visites enveloppe toute la zone applicative : il doit
+  // survivre aux changements de page, sans quoi une visite lancée depuis le
+  // guide s'interromprait à l'arrivée sur la page qu'elle décrit.
   return (
+    <VisiteGuidee>
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-surface print:hidden">
         <div className="flex items-center gap-2.5 px-5 py-5">
@@ -95,5 +100,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
       <main className="min-w-0 flex-1 px-8 py-7 print:p-0">{children}</main>
     </div>
+    </VisiteGuidee>
   )
 }

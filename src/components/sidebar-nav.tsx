@@ -40,7 +40,7 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname()
 
   return (
-    <nav className="space-y-0.5">
+    <nav data-tour="nav.principale" className="space-y-0.5">
       {items.map((item) => {
         const Icon = ICONS[item.icon]
         const active =

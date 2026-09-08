@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { BoutonVisite } from './tour'
 
 export function Card({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -161,7 +162,13 @@ export function PageHeader({
           <p className="mt-1 text-sm text-muted">{description}</p>
         ) : null}
       </div>
-      {action}
+      {/* Le bouton ne s'affiche que sur les pages qui ont une visite : il décide
+          lui-même, d'après l'adresse courante. Proposer une aide inexistante
+          serait pire que ne rien proposer. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {action}
+        <BoutonVisite />
+      </div>
     </header>
   )
 }

@@ -44,8 +44,11 @@ export default async function ClientsPage({
         description={`${total} ${plural(total, 'dossier')} suivi${total > 1 ? 's' : ''}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <SyncButton />
+            <span data-tour="clients.sync">
+              <SyncButton />
+            </span>
             <Link
+              data-tour="clients.nouveau"
               href="/clients/nouveau"
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
             >
@@ -63,9 +66,11 @@ export default async function ClientsPage({
         tests d&apos;API, par exemple.
       </p>
 
-      <ClientFilters query={query} stage={stage} />
+      <div data-tour="clients.filtres">
+        <ClientFilters query={query} stage={stage} />
+      </div>
 
-      <Card className="mt-4 overflow-hidden">
+      <Card data-tour="clients.tableau" className="mt-4 overflow-hidden">
         {clients.length === 0 ? (
           <EmptyState
             icon={<Building2 className="size-8" />}

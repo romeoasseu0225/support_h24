@@ -47,7 +47,7 @@ export default async function DashboardPage() {
         description="Ce qui demande votre attention aujourd'hui."
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div data-tour="tdb.chiffres" className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat
           label="Clients suivis"
           value={stats.activeClients}
@@ -75,7 +75,7 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card data-tour="tdb.relances" className="lg:col-span-2">
           <CardHeader
             title="Relances à traiter"
             description={
@@ -108,7 +108,7 @@ export default async function DashboardPage() {
         </Card>
 
         <div className="space-y-6">
-          <Card>
+          <Card data-tour="tdb.risque">
             <CardHeader
               title="Portefeuille à risque"
               description="Silence, satisfaction et blocages combinés."
@@ -147,7 +147,7 @@ export default async function DashboardPage() {
             )}
           </Card>
 
-          <Card>
+          <Card data-tour="tdb.tunnel">
             <CardHeader
               title="Tunnel d'intégration"
               description={`${pipelineTotal} ${plural(pipelineTotal, 'client')} en cours`}
