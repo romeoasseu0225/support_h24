@@ -1,9 +1,11 @@
+import { Suspense } from 'react'
 import { requireUser } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { aiUsable } from '@/lib/ai/settings'
 import { proactiveDetectionAvailable } from '@/lib/bpay/readonly'
-import { PageHeader } from '@/components/ui'
+import { Card, CardHeader, PageHeader } from '@/components/ui'
 import { AlertsPanel } from './alerts-panel'
+import { CountryPanel } from './country-panel'
 import { LiveBanner } from './live-banner'
 
 export const metadata = { title: 'Alertes — SupportH24' }
@@ -40,6 +42,15 @@ export default async function AlertesPage() {
         <LiveBanner />
       </div>
 
+      {/* Le tableau interroge la base métier, distante et partagée. Il est isolé
+          dans sa propre frontière pour que sa latence n'empêche pas les alertes
+          — qui vivent dans notre base — de s'afficher tout de suite. */}
+      {proactiveDetectionAvailable() ? (
+        <Suspense fallback={<CountrySkeleton />}>
+          <CountryPanel />
+        </Suspense>
+      ) : null}
+
       <div data-tour="alertes.liste">
         <AlertsPanel
           alerts={alerts.map((alert) => ({
@@ -60,5 +71,26 @@ export default async function AlertesPage() {
         />
       </div>
     </>
+  )
+}
+
+/**
+ * Réserve visuelle pendant l'interrogation de la base métier. Elle reprend la
+ * hauteur approximative du tableau : sans elle, l'arrivée des données pousserait
+ * la liste des alertes vers le bas au moment où l'utilisateur commence à la lire.
+ */
+function CountrySkeleton() {
+  return (
+    <Card className="mb-6">
+      <CardHeader
+        title="Transactions par pays"
+        description="Lecture de la base métier…"
+      />
+      <div className="space-y-2 px-5 pb-5">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-8 animate-pulse rounded-md bg-subtle" />
+        ))}
+      </div>
+    </Card>
   )
 }

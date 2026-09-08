@@ -187,6 +187,13 @@ export const VISITES: Visite[] = [
           'Cette bande dit si le surveillant tourne et quand il a sondé la base métier pour la dernière fois. Les alertes arrivent ici sans rechargement : laissez la page ouverte, elles se posent d’elles-mêmes.',
       },
       {
+        ancre: 'alertes.pays',
+        titre: 'Les transactions par pays',
+        texte:
+          'Le pays est celui du marchand, la transaction n’en portant pas. Ce tableau donne aux alertes le contexte qui leur manque : une alerte dit qu’un marchand décroche, cette ligne dit si tout un pays décroche avec lui — un incident d’opérateur national s’y lit d’un coup d’œil.',
+        facultative: true,
+      },
+      {
         ancre: 'alertes.liste',
         titre: 'Les alertes du jour',
         texte:
