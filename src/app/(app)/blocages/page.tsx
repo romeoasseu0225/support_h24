@@ -52,15 +52,17 @@ export default async function BlocagesPage() {
         description={`${blockers.length} ${plural(blockers.length, 'blocage')} non résolu${blockers.length > 1 ? 's' : ''} sur l'ensemble du portefeuille`}
       />
 
-      <FrictionPanel
-        recurring={recurring.map((row) => ({
-          category: row.canonicalCategory!,
-          count: row._count._all,
-        }))}
-        pendingNormalization={pendingNormalization}
-      />
+      <div data-tour="blocages.frictions">
+        <FrictionPanel
+          recurring={recurring.map((row) => ({
+            category: row.canonicalCategory!,
+            count: row._count._all,
+          }))}
+          pendingNormalization={pendingNormalization}
+        />
+      </div>
 
-      <Card>
+      <Card data-tour="blocages.liste">
         <CardHeader title="Tous les blocages ouverts" />
         {blockers.length === 0 ? (
           <EmptyState

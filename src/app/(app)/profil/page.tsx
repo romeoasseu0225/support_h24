@@ -43,11 +43,15 @@ export default async function ProfilPage() {
         </div>
       </Card>
 
-      <PasswordForm />
+      <div data-tour="profil.motdepasse">
+        <PasswordForm />
+      </div>
 
-      <PushToggle />
+      <div data-tour="profil.notifications">
+        <PushToggle />
+      </div>
 
-      <Card>
+      <Card data-tour="profil.sessions">
         <CardHeader
           title="Sessions ouvertes"
           description={`${sessions.length} session${sessions.length > 1 ? 's' : ''} active${sessions.length > 1 ? 's' : ''}. Changer de mot de passe ferme toutes les autres.`}

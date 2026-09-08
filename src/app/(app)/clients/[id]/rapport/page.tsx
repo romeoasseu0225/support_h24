@@ -1,3 +1,4 @@
+import { BoutonVisite } from '@/components/tour'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
@@ -143,12 +144,17 @@ export default async function RapportPage({
           Retour à la fiche
         </Link>
         <div className="flex items-center gap-3">
-          <ReportFilters
-            clientId={client.id}
-            period={period}
-            source={source}
-          />
-          <PrintButton />
+          <div data-tour="rapport.filtres">
+            <ReportFilters
+              clientId={client.id}
+              period={period}
+              source={source}
+            />
+          </div>
+          <span data-tour="rapport.impression">
+            <PrintButton />
+          </span>
+          <BoutonVisite />
         </div>
       </div>
 

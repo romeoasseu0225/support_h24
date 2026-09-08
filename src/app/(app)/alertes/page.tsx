@@ -36,25 +36,29 @@ export default async function AlertesPage() {
         description="Anomalies relevées sur les transactions du jour, avant toute réclamation client."
       />
 
-      <LiveBanner />
+      <div data-tour="alertes.direct">
+        <LiveBanner />
+      </div>
 
-      <AlertsPanel
-        alerts={alerts.map((alert) => ({
-          id: alert.id,
-          kind: alert.kind,
-          severity: alert.severity,
-          title: alert.title,
-          merchantId: alert.merchantId,
-          merchantName: alert.merchantName,
-          facts: alert.facts as Record<string, string | number>,
-          draftMessage: alert.draftMessage,
-          status: alert.status,
-          client: alert.client,
-        }))}
-        clients={clients}
-        detectionReady={proactiveDetectionAvailable()}
-        aiReady={await aiUsable()}
-      />
+      <div data-tour="alertes.liste">
+        <AlertsPanel
+          alerts={alerts.map((alert) => ({
+            id: alert.id,
+            kind: alert.kind,
+            severity: alert.severity,
+            title: alert.title,
+            merchantId: alert.merchantId,
+            merchantName: alert.merchantName,
+            facts: alert.facts as Record<string, string | number>,
+            draftMessage: alert.draftMessage,
+            status: alert.status,
+            client: alert.client,
+          }))}
+          clients={clients}
+          detectionReady={proactiveDetectionAvailable()}
+          aiReady={await aiUsable()}
+        />
+      </div>
     </>
   )
 }

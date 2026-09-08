@@ -68,7 +68,7 @@ export default async function EquipePage({ searchParams }: PageProps<'/equipe'>)
         description="Comptes, rôles et groupes de travail."
       />
 
-      <nav className="mb-5 flex gap-1 border-b border-border">
+      <nav data-tour="equipe.onglets" className="mb-5 flex gap-1 border-b border-border">
         {TABS.map((item) => {
           const active = tab === item.key
           return (
@@ -91,6 +91,7 @@ export default async function EquipePage({ searchParams }: PageProps<'/equipe'>)
         })}
       </nav>
 
+      <div data-tour="equipe.panneau">
       {tab === 'membres' ? (
         <MembersPanel users={users} currentUserId={admin.id} />
       ) : (
@@ -106,6 +107,7 @@ export default async function EquipePage({ searchParams }: PageProps<'/equipe'>)
             }))}
         />
       )}
+      </div>
     </>
   )
 }

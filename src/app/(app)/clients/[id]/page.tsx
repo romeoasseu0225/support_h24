@@ -12,6 +12,7 @@ import {
 } from '@/lib/constants'
 import { formatDate, plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, CardHeader, EmptyState } from '@/components/ui'
+import { BoutonVisite } from '@/components/tour'
 import { ContactForm } from './contact-form'
 import { ImportPanel } from './import-panel'
 import { MilestoneList } from './milestone-list'
@@ -77,15 +78,17 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
           Retour aux clients
         </Link>
         <Link
+          data-tour="client.rapport"
           href={`/clients/${client.id}/rapport`}
           className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-primary ring-1 ring-inset ring-border-strong transition-colors hover:bg-primary-soft"
         >
           <FileText className="size-4" />
           Rapport des blocages
         </Link>
+        <BoutonVisite />
       </div>
 
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <header data-tour="client.entete" className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-semibold tracking-tight text-ink">
@@ -157,13 +160,17 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <ContactForm
-            clientId={client.id}
-            currentStage={client.stage}
-            currentSatisfaction={client.satisfaction}
-          />
+          <div data-tour="client.contact">
+            <ContactForm
+              clientId={client.id}
+              currentStage={client.stage}
+              currentSatisfaction={client.satisfaction}
+            />
+          </div>
 
-          <ImportPanel clientId={client.id} />
+          <div data-tour="client.import">
+            <ImportPanel clientId={client.id} />
+          </div>
 
           <Card>
             <CardHeader
@@ -212,7 +219,7 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
         </div>
 
         <div className="space-y-6">
-          <Card>
+          <Card data-tour="client.jalons">
             <CardHeader
               title="Checklist d'intégration"
               description={`${doneMilestones} / ${client.milestones.length} jalons franchis`}
@@ -220,7 +227,9 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
             <MilestoneList milestones={client.milestones} />
           </Card>
 
-          <BlockerPanel clientId={client.id} blockers={client.blockers} />
+          <div data-tour="client.blocages">
+            <BlockerPanel clientId={client.id} blockers={client.blockers} />
+          </div>
 
           <Card>
             <CardHeader title="Fiche" />

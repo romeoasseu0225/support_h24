@@ -49,9 +49,11 @@ export default async function RentabilitePage({
         depuis la base métier. Sous Suspense, l'écran s'affiche immédiatement
         et la balance arrive quand elle est prête.
       */}
-      <Suspense key={`${grain}:${offset}`} fallback={<BalanceSkeleton />}>
-        <Sheet grain={grain} offset={offset} />
-      </Suspense>
+      <div data-tour="rentabilite.balance">
+        <Suspense key={`${grain}:${offset}`} fallback={<BalanceSkeleton />}>
+          <Sheet grain={grain} offset={offset} />
+        </Suspense>
+      </div>
     </>
   )
 }

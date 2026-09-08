@@ -41,11 +41,15 @@ export default async function RelancesPage() {
       <PageHeader
         title="Relances"
         description="Une relance ne se ferme qu'en enregistrant un contact réel avec le client."
-        action={<SweepButton />}
+        action={
+          <span data-tour="relances.balayage">
+            <SweepButton />
+          </span>
+        }
       />
 
       <div className="space-y-6">
-        <Card>
+        <Card data-tour="relances.miennes">
           <CardHeader
             title="À votre charge"
             description={
@@ -69,7 +73,7 @@ export default async function RelancesPage() {
           )}
         </Card>
 
-        <Card>
+        <Card data-tour="relances.equipe">
           <CardHeader
             title="Reste de l'équipe"
             description="Visible de tous : une relance oubliée ne doit pas rester invisible."

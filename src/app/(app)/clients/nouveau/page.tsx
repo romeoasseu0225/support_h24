@@ -37,7 +37,9 @@ export default async function NewClientPage() {
         description="La checklist d'intégration est créée automatiquement."
       />
 
-      <NewClientForm owners={owners} groups={groups} defaultOwnerId={user.id} />
+      <div data-tour="client-nouveau.formulaire">
+        <NewClientForm owners={owners} groups={groups} defaultOwnerId={user.id} />
+      </div>
     </div>
   )
 }

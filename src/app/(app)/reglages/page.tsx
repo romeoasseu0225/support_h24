@@ -60,42 +60,48 @@ export default async function ReglagesPage() {
         description="Canaux de notification et paramètres de l'espace de travail."
       />
 
-      <AiSettings
-        keyPresent={ai.keyPresent}
-        enabled={ai.enabled}
-        canToggle={admin.role === 'SUPER_ADMIN'}
-        updatedAt={ai.updatedAt}
-        updatedBy={ai.updatedBy}
-      />
+      <div data-tour="reglages.ia">
+        <AiSettings
+          keyPresent={ai.keyPresent}
+          enabled={ai.enabled}
+          canToggle={admin.role === 'SUPER_ADMIN'}
+          updatedAt={ai.updatedAt}
+          updatedBy={ai.updatedBy}
+        />
+      </div>
 
-      <EmailSettings
-        connected={Boolean(mail)}
-        active={mail?.status === 'ACTIVE'}
-        host={mailConfig?.host ?? ''}
-        port={mailConfig?.port ?? 587}
-        secure={mailConfig?.secure ?? false}
-        user={mailConfig?.user ?? ''}
-        passwordSet={mailPasswordSet}
-        fromName={mailConfig?.fromName ?? 'SupportH24'}
-        fromAddress={mailConfig?.fromAddress ?? ''}
-        recipients={mailConfig?.recipients ?? []}
-        alerts={mailConfig?.alerts ?? DEFAULT_EMAIL_PREFS}
-        lastError={mail?.lastError ?? null}
-        lastUsedAt={mail?.lastUsedAt ?? null}
-      />
+      <div data-tour="reglages.email">
+        <EmailSettings
+          connected={Boolean(mail)}
+          active={mail?.status === 'ACTIVE'}
+          host={mailConfig?.host ?? ''}
+          port={mailConfig?.port ?? 587}
+          secure={mailConfig?.secure ?? false}
+          user={mailConfig?.user ?? ''}
+          passwordSet={mailPasswordSet}
+          fromName={mailConfig?.fromName ?? 'SupportH24'}
+          fromAddress={mailConfig?.fromAddress ?? ''}
+          recipients={mailConfig?.recipients ?? []}
+          alerts={mailConfig?.alerts ?? DEFAULT_EMAIL_PREFS}
+          lastError={mail?.lastError ?? null}
+          lastUsedAt={mail?.lastUsedAt ?? null}
+        />
+      </div>
 
-      <SlackSettings
-        connected={Boolean(connection)}
-        active={connection?.status === 'ACTIVE'}
-        tokenPreview={tokenPreview}
-        channelId={config?.channelId ?? ''}
-        channelName={config?.channelName ?? ''}
-        alerts={config?.alerts ?? DEFAULT_ALERT_PREFS}
-        mentionMode={config?.mentionMode ?? 'ADMINS'}
-        minSeverity={config?.minSeverity ?? 'MEDIUM'}
-        lastError={connection?.lastError ?? null}
-        lastUsedAt={connection?.lastUsedAt ?? null}
-      />
+      <div data-tour="reglages.slack">
+        <SlackSettings
+          connected={Boolean(connection)}
+          active={connection?.status === 'ACTIVE'}
+          tokenPreview={tokenPreview}
+          channelId={config?.channelId ?? ''}
+          channelName={config?.channelName ?? ''}
+          alerts={config?.alerts ?? DEFAULT_ALERT_PREFS}
+          mentionMode={config?.mentionMode ?? 'ADMINS'}
+          minSeverity={config?.minSeverity ?? 'MEDIUM'}
+          lastError={connection?.lastError ?? null}
+          lastUsedAt={connection?.lastUsedAt ?? null}
+        />
+      </div>
     </div>
   )
 }
