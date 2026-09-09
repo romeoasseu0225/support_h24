@@ -82,7 +82,13 @@ export async function CountryPanel() {
               <Th className="text-right">Abouties</Th>
               <Th className="text-right">Échecs</Th>
               <Th className="text-right">En attente</Th>
-              <Th className="text-right">Volume</Th>
+              {/*
+                L'unité est portée par l'en-tête, une seule fois, comme dans la
+                balance. Accolée à chaque cellule, la forme compacte donnait
+                « 78,4 M F » — deux abréviations collées que personne ne lit
+                comme « millions de francs ».
+              */}
+              <Th className="text-right">Volume (FCFA)</Th>
               <Th className="text-right">Marchands</Th>
             </tr>
           </thead>
@@ -116,8 +122,13 @@ export async function CountryPanel() {
                     tonMoyen="warn"
                   />
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums text-muted">
-                  {p.volume > 0 ? `${MONTANT.format(p.volume)} F` : '—'}
+                <td
+                  className="px-4 py-3 text-right tabular-nums text-muted"
+                  // La forme compacte arrondit : le montant exact reste
+                  // accessible au survol, sans encombrer la colonne.
+                  title={`${NB.format(Math.round(p.volume))} FCFA`}
+                >
+                  {p.volume > 0 ? MONTANT.format(p.volume) : '—'}
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted">
                   {NB.format(p.merchants)}
