@@ -65,6 +65,9 @@ export const VISITES: Visite[] = [
         texte:
           'Tout l’outil tient dans cette colonne. Les pastilles chiffrées à droite des entrées comptent ce qui vous attend : elles se mettent à jour à chaque chargement, sans que vous ayez à rafraîchir.',
         placement: 'bas',
+        // Sur mobile, la barre devient un tiroir replié : l'étape se saute
+        // plutôt que de désigner un menu que le lecteur ne voit pas.
+        facultative: true,
       },
       {
         ancre: 'tdb.chiffres',

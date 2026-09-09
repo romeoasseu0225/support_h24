@@ -91,8 +91,32 @@ function cadreDe(element: Element): Cadre {
   }
 }
 
+/**
+ * L'élément visé, à condition qu'il soit RÉELLEMENT visible.
+ *
+ * Présent dans le DOM ne suffit pas. Sur mobile, la barre latérale devient un
+ * tiroir replié : ses entrées restent dans le document, en `visibility: hidden`,
+ * et un simple `querySelector` les trouverait. L'étape se jouerait alors en
+ * désignant une zone vide de l'écran — pire qu'une étape sautée, puisque le
+ * lecteur chercherait ce qu'on lui montre.
+ *
+ * Le même filtre couvre tout élément masqué par une règle de style plutôt que
+ * retiré du rendu, sans que les visites aient à connaître ces cas un par un.
+ */
 function ancre(nom: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-tour="${CSS.escape(nom)}"]`)
+  const element = document.querySelector<HTMLElement>(
+    `[data-tour="${CSS.escape(nom)}"]`,
+  )
+  if (!element) return null
+
+  const style = getComputedStyle(element)
+  if (style.visibility === 'hidden' || style.display === 'none') return null
+
+  // Un élément replié ou vide n'a rien à montrer non plus.
+  const r = element.getBoundingClientRect()
+  if (r.width === 0 || r.height === 0) return null
+
+  return element
 }
 
 // ------------------------------------------------------------------ Moteur
