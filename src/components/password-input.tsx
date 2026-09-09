@@ -40,14 +40,26 @@ export function PasswordInput({
         className={`pr-10 [&::-ms-reveal]:hidden ${className ?? ''}`}
       />
 
+      {/*
+        Le bouton occupe toute la hauteur du champ et vient s'aligner sur son
+        bord droit, l'icône restant en retrait de 12 px. Deux effets voulus.
+
+        Il se lit comme une partie du champ, et non comme une pastille posée
+        dessus : c'est ce que donnait la version précédente, calée à 4 px du
+        bord avec un fond au survol qui mordait sur la bordure.
+
+        La cible tactile fait alors toute la hauteur de la saisie, ce qui
+        compte sur un téléphone — c'est justement là que la bascule sert.
+
+        Le survol ne change que la couleur : un fond rectangulaire déborderait
+        du coin arrondi du champ.
+      */}
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
         aria-pressed={visible}
-        // `-translate-y-1/2` plutôt qu'une hauteur fixe : le bouton reste centré
-        // si la taille du champ change.
-        className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-faint transition-colors hover:bg-subtle hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className="absolute inset-y-px right-px flex items-center rounded-r-lg px-3 text-faint transition-colors hover:text-ink focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/20"
       >
         {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
