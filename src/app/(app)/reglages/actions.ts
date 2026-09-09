@@ -1,7 +1,9 @@
 'use server'
 
+import { randomBytes } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/auth'
 import { encryptSecret, decryptSecret } from '@/lib/crypto'
@@ -12,7 +14,10 @@ import {
 } from '@/lib/channels/slack'
 import { sendSlackTest } from '@/lib/notify'
 import { setAiEnabled } from '@/lib/ai/settings'
+import { sendInvitation } from '@/lib/invitation'
+import { lireInvites } from '@/lib/invite-parse'
 import {
+  getEmailConfig,
   resolveRecipients,
   sendEmail,
   verifySmtp,
@@ -20,6 +25,18 @@ import {
 } from '@/lib/channels/email'
 
 export type SettingsState = { error?: string; success?: string }
+
+/** Palette des avatars, reprise de la création de compte de l'écran Équipe. */
+const INVITE_COLORS = [
+  '#2e6f52',
+  '#0891b2',
+  '#059669',
+  '#d97706',
+  '#dc2626',
+  '#7c3aed',
+  '#db2777',
+  '#0284c7',
+]
 
 const slackSchema = z.object({
   // Vide = on conserve les identifiants déjà enregistrés.
@@ -349,4 +366,115 @@ export async function disconnectSlack(): Promise<void> {
   await requireRole('ADMIN')
   await db.channelConnection.deleteMany({ where: { type: 'SLACK' } })
   revalidatePath('/reglages')
+}
+
+// ------------------------------------------------------ Invitation par e-mail
+
+/**
+ * Résultat d'une campagne d'invitation, adresse par adresse.
+ *
+ * Un compte-rendu global — « 5 invitations envoyées » — serait inutilisable :
+ * sur dix adresses collées, deux existent déjà, une est mal orthographiée, et
+ * l'administrateur doit savoir LESQUELLES pour agir. C'est la différence entre
+ * un message et une information.
+ */
+export type InviteState = {
+  error?: string
+  invites?: {
+    email: string
+    name: string
+    /** Vrai quand le courriel est parti. */
+    envoye: boolean
+    /** Mot de passe provisoire, à transmettre à la main si l'envoi a échoué. */
+    motDePasse?: string
+    raison?: string
+  }[]
+  existants?: string[]
+  invalides?: string[]
+  doublons?: string[]
+}
+
+export async function inviteByEmail(
+  _prev: InviteState,
+  formData: FormData,
+): Promise<InviteState> {
+  await requireRole('ADMIN')
+
+  const role = String(formData.get('role') ?? 'SUPPORT')
+  if (!['ADMIN', 'SUPPORT', 'VIEWER'].includes(role)) {
+    return { error: 'Rôle invalide.' }
+  }
+
+  const lecture = lireInvites(String(formData.get('emails') ?? ''))
+  if (lecture.valides.length === 0) {
+    return {
+      error:
+        lecture.invalides.length > 0
+          ? 'Aucune adresse exploitable dans la saisie.'
+          : 'Saisissez au moins une adresse.',
+      invalides: lecture.invalides,
+    }
+  }
+
+  // Le canal e-mail est le point de départ : sans lui, l'invitation créerait des
+  // comptes dont personne ne recevrait les accès. Mieux vaut refuser et le dire.
+  if (!(await getEmailConfig())) {
+    return {
+      error:
+        'Configurez d’abord le serveur d’envoi ci-dessus : sans lui, les invitations ne partiraient pas.',
+    }
+  }
+
+  const dejaLa = await db.user.findMany({
+    where: { email: { in: lecture.valides.map((i) => i.email) } },
+    select: { email: true },
+  })
+  const existants = new Set(dejaLa.map((u) => u.email))
+
+  const invites: NonNullable<InviteState['invites']> = []
+
+  for (const invite of lecture.valides) {
+    if (existants.has(invite.email)) continue
+
+    // Séquentiel, et non en parallèle : un envoi groupé sur un SMTP partagé
+    // déclenche les limites de débit du fournisseur, qui rejette alors le reste
+    // de la fournée sans que la cause soit lisible.
+    const motDePasse = randomBytes(15).toString('base64url')
+    const rang = await db.user.count()
+
+    await db.user.create({
+      data: {
+        email: invite.email,
+        name: invite.name,
+        role: role as 'ADMIN' | 'SUPPORT' | 'VIEWER',
+        passwordHash: await bcrypt.hash(motDePasse, 12),
+        avatarColor: INVITE_COLORS[rang % INVITE_COLORS.length]!,
+      },
+    })
+
+    const courriel = await sendInvitation({
+      email: invite.email,
+      name: invite.name,
+      password: motDePasse,
+    })
+
+    invites.push({
+      email: invite.email,
+      name: invite.name,
+      envoye: courriel.sent,
+      // Le mot de passe n'est rendu QUE si l'envoi a échoué : autrement il
+      // s'afficherait sans nécessité, et resterait dans l'historique de l'écran.
+      ...(courriel.sent ? {} : { motDePasse, raison: courriel.error }),
+    })
+  }
+
+  revalidatePath('/equipe')
+  revalidatePath('/reglages')
+
+  return {
+    invites,
+    existants: [...existants],
+    invalides: lecture.invalides,
+    doublons: lecture.doublons,
+  }
 }

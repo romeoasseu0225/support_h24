@@ -290,6 +290,13 @@ export const VISITES: Visite[] = [
           'Renseignez le serveur d’envoi, puis choisissez quelles alertes le déclenchent. Le mot de passe est chiffré avant d’être stocké ; il ne se relit jamais, il se remplace.',
       },
       {
+        ancre: 'reglages.invitations',
+        titre: 'Inviter des collègues',
+        texte:
+          'Collez les adresses, choisissez un rôle : un compte est créé pour chacun et ses accès lui sont envoyés. Le panneau est ici, et non sur l’écran Équipe, parce qu’il dépend du serveur d’envoi configuré juste au-dessus — sans lui, les comptes existeraient sans que personne en reçoive les clés.',
+        facultative: true,
+      },
+      {
         ancre: 'reglages.slack',
         titre: 'Le canal Slack',
         texte:

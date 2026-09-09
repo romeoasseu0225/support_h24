@@ -8,6 +8,7 @@ import {
 import { PageHeader } from '@/components/ui'
 import { SlackSettings } from './slack-settings'
 import { AiSettings } from './ai-settings'
+import { InvitePanel } from './invite-panel'
 import { EmailSettings } from './email-settings'
 import type { EmailConfig } from '@/lib/channels/email'
 import { DEFAULT_EMAIL_PREFS } from '@/lib/channels/email'
@@ -86,6 +87,18 @@ export default async function ReglagesPage() {
           lastError={mail?.lastError ?? null}
           lastUsedAt={mail?.lastUsedAt ?? null}
         />
+      </div>
+
+      {/* Sous la configuration du serveur d'envoi, dont ce panneau dépend :
+          sans SMTP, inviter créerait des comptes dont personne ne recevrait les
+          accès. La proximité rend la dépendance visible plutôt que devinée. */}
+      <div data-tour="reglages.invitations">
+        {/* `ACTIVE`, et non la simple existence de l'enregistrement : un canal
+            désactivé laisse une ligne en base, et `getEmailConfig` — que
+            l'action interroge — ne rend que le canal actif. Tester l'existence
+            faisait annoncer « prêt » à un panneau dont l'envoi allait être
+            refusé. */}
+        <InvitePanel smtpReady={mail?.status === 'ACTIVE'} />
       </div>
 
       <div data-tour="reglages.slack">
