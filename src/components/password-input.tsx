@@ -1,0 +1,65 @@
+'use client'
+
+/**
+ * Champ de mot de passe avec bascule d'affichage.
+ *
+ * Saisir un mot de passe à l'aveugle sur un clavier de téléphone, où la lettre
+ * frappée ne s'affiche qu'un instant, produit des échecs de connexion qu'on
+ * attribue au mot de passe plutôt qu'à la frappe. L'œil règle ce doute.
+ *
+ * Le champ reste un `input` ordinaire : c'est son `type` qui change. Les
+ * gestionnaires de mots de passe et le remplissage automatique continuent donc
+ * de le reconnaître, ce qu'une réimplémentation maison aurait cassé.
+ */
+
+import { useId, useState, type ComponentProps } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
+import { Input } from './ui'
+
+export function PasswordInput({
+  className,
+  ...props
+}: Omit<ComponentProps<'input'>, 'type'>) {
+  const [visible, setVisible] = useState(false)
+  const description = useId()
+
+  return (
+    <div className="relative">
+      <Input
+        {...props}
+        type={visible ? 'text' : 'password'}
+        aria-describedby={description}
+        /*
+          `pr-10` réserve la place du bouton : sans cette marge, un mot de passe
+          long passerait sous l'icône.
+
+          `[&::-ms-reveal]:hidden` retire l'œil natif d'Edge, qui viendrait
+          doubler le nôtre — deux yeux côte à côte, dont un seul répond au
+          clavier.
+        */
+        className={`pr-10 [&::-ms-reveal]:hidden ${className ?? ''}`}
+      />
+
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+        aria-pressed={visible}
+        // `-translate-y-1/2` plutôt qu'une hauteur fixe : le bouton reste centré
+        // si la taille du champ change.
+        className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-faint transition-colors hover:bg-subtle hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary/20"
+      >
+        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+
+      {/*
+        L'état de la bascule est annoncé aux lecteurs d'écran : `aria-pressed`
+        seul dit « enfoncé », il ne dit pas que le mot de passe est désormais
+        lisible à l'écran — ce qui compte quand on n'est pas seul devant.
+      */}
+      <span id={description} className="sr-only" aria-live="polite">
+        {visible ? 'Le mot de passe est visible à l’écran.' : ''}
+      </span>
+    </div>
+  )
+}

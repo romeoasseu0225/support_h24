@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { AlertCircle, LoaderCircle } from 'lucide-react'
 import { Button, Card, Field, Input } from '@/components/ui'
+import { PasswordInput } from '@/components/password-input'
 import { login, type LoginState } from './actions'
 
 export function LoginForm() {
@@ -26,12 +27,7 @@ export function LoginForm() {
         </Field>
 
         <Field label="Mot de passe">
-          <Input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
+          <PasswordInput name="password" autoComplete="current-password" required />
         </Field>
 
         {state.error ? (
