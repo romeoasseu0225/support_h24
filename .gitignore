@@ -45,3 +45,8 @@ next-env.d.ts
 /public/guide-supporth24*.html
 # Version intégrale du guide : contient les sections réservées, ne se diffuse pas.
 /public/guide-supporth24-complet.pdf
+
+# Scripts de vérification jetables, écrits le temps d'un diagnostic.
+# Ils importent les modules du projet et vivent donc à sa racine, où un
+# `git add -A` les emporte sans qu'on y pense.
+*.tmp.ts
