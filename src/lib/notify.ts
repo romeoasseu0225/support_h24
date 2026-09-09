@@ -38,13 +38,31 @@ export async function notifyNewFollowUps(
   clients: NotifiableClient[],
 ): Promise<void> {
   if (clients.length === 0) return
-  if (!(await slackAlertsEnabled('newFollowUps'))) return
 
   const count = clients.length
   const title =
     count === 1
       ? '1 client à relancer'
       : `${count} clients à relancer`
+
+  // Le push et l'e-mail partent d'abord, et sans condition sur Slack : ce sont
+  // trois canaux indépendants. Le verrou Slack était placé en tête de fonction
+  // et emportait les deux autres avec lui — un espace de travail sans Slack, ou
+  // dont l'alerte « relances » était décochée, ne recevait plus rien du tout.
+  await dispatch(
+    {
+      title,
+      emoji: '⏰',
+      lines: clients.map((c) => `${c.name} — ${c.detail}`),
+      context:
+        'Une relance ne se ferme qu’en enregistrant un contact réel avec le client.',
+      url: appUrl('/relances'),
+      tag: 'relances',
+    },
+    'newFollowUps',
+  )
+
+  if (!(await slackAlertsEnabled('newFollowUps'))) return
 
   const blocks: SlackBlock[] = [
     {
@@ -84,28 +102,13 @@ export async function notifyNewFollowUps(
     ],
   })
 
-  await Promise.all([
-    postToSlack(title, blocks),
-    dispatch(
-      {
-        title,
-        emoji: '⏰',
-        lines: clients.map((c) => `${c.name} — ${c.detail}`),
-        context:
-          'Une relance ne se ferme qu’en enregistrant un contact réel avec le client.',
-        url: appUrl('/relances'),
-        tag: 'relances',
-      },
-      'newFollowUps',
-    ),
-  ])
+  await postToSlack(title, blocks)
 }
 
 export async function notifyEscalations(
   clients: NotifiableClient[],
 ): Promise<void> {
   if (clients.length === 0) return
-  if (!(await slackAlertsEnabled('escalations'))) return
 
   const count = clients.length
   const title =
@@ -113,6 +116,8 @@ export async function notifyEscalations(
       ? '1 relance escaladée'
       : `${count} relances escaladées`
 
+  // Même ordre que partout ailleurs : les canaux indépendants d'abord, le
+  // verrou Slack ensuite, pour lui seul.
   await dispatch(
     {
       title,
@@ -125,6 +130,8 @@ export async function notifyEscalations(
     },
     'escalations',
   )
+
+  if (!(await slackAlertsEnabled('escalations'))) return
 
   await postToSlack(title, [
     {
