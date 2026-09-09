@@ -95,7 +95,13 @@ export function TaskRow({
       </Link>
 
       {main ? (
-        <div className="flex shrink-0 items-center pr-4">
+        /*
+          L'ancre se répète sur chaque ligne, et c'est voulu : la visite guidée
+          résout par `querySelector`, donc elle désigne la première de la liste.
+          La porter sur une ligne choisie demanderait à `TaskRow` de savoir son
+          propre rang, ce qui ne le regarde pas.
+        */
+        <div data-tour="relances.main" className="flex shrink-0 items-center pr-4">
           <HandButton
             clientId={task.client.id}
             compact

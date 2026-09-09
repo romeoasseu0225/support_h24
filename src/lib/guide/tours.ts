@@ -165,6 +165,13 @@ export const VISITES: Visite[] = [
           'Les relances des autres, et celles que personne ne porte encore — repérables à leur mention « Non assigné » en rouge. Cette carte est visible de tous, volontairement : une relance oubliée ne doit dépendre de personne pour être vue.',
       },
       {
+        ancre: 'relances.main',
+        titre: 'La main sur un dossier',
+        texte:
+          'Cliquez la main pour annoncer que vous vous en occupez. Le dossier se grise alors pour les autres, à votre nom : deux personnes qui le traitent en même temps se contredisent devant le client, l’une promettant un délai que l’autre vient de démentir. Recliquez pour la rendre.',
+        facultative: true,
+      },
+      {
         ancre: 'relances.balayage',
         titre: 'Le balayage manuel',
         texte:
@@ -367,6 +374,13 @@ export const VISITES: Visite[] = [
         titre: 'L’état du dossier',
         texte:
           'Étape dans le tunnel, niveau de risque et dernier contact. C’est le résumé qu’on relit avant d’appeler, pour ne pas faire répéter le client.',
+      },
+      {
+        ancre: 'client.main',
+        titre: 'Prendre la main',
+        texte:
+          'Annoncez que vous intervenez : le dossier se grise pour les autres, à votre nom, et reste consultable — on doit pouvoir lire un dossier qu’on ne peut pas modifier, ne serait-ce que pour savoir quoi dire à celui qui l’occupe. Rendez-la en repartant. Un administrateur peut reprendre une main oubliée, sans quoi un départ en congé rendrait le dossier intouchable.',
+        placement: 'bas',
       },
       {
         ancre: 'client.contact',

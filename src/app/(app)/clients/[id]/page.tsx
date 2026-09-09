@@ -120,15 +120,17 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <HandButton
-            clientId={client.id}
-            etat={{
-              occupantNom: client.claimedBy?.name ?? null,
-              parMoi: main.etat === 'mienne',
-              peutPrendre: main.peutPrendre,
-              peutRendre: main.peutRendre,
-            }}
-          />
+          <span data-tour="client.main">
+            <HandButton
+              clientId={client.id}
+              etat={{
+                occupantNom: client.claimedBy?.name ?? null,
+                parMoi: main.etat === 'mienne',
+                peutPrendre: main.peutPrendre,
+                peutRendre: main.peutRendre,
+              }}
+            />
+          </span>
           <Badge
             tone={
               silence.health === 'RED'
