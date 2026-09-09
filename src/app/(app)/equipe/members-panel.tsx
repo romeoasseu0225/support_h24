@@ -10,6 +10,7 @@ import {
   UserPlus,
   UserX,
 } from 'lucide-react'
+import { DeleteUser } from './delete-user'
 import { ROLE_LABELS, roleAtLeast } from '@/lib/constants'
 import { initials } from '@/lib/utils'
 import {
@@ -274,6 +275,17 @@ export function MembersPanel({
                           <Check className="size-4" />
                         )}
                       </IconButton>
+                      {/* Seulement sur un compte deja desactive : la
+                          desactivation reste le geste normal, et proposer les
+                          deux cote a cote inviterait a confondre « cette
+                          personne est partie » et « effacer sa trace ». */}
+                      {!user.isActive && user.id !== currentUserId ? (
+                        <DeleteUser
+                          userId={user.id}
+                          userName={user.name}
+                          onDone={setRowState}
+                        />
+                      ) : null}
                     </div>
                   </td>
                 </tr>

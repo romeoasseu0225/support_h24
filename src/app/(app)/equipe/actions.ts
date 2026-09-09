@@ -382,3 +382,92 @@ export async function setGroupLead(
     success: current.isLead ? 'Référent retiré.' : 'Référent désigné.',
   }
 }
+
+/**
+ * Ce qu'une suppression laisserait derrière elle.
+ *
+ * Le schéma place toutes les relations d'historique en `SetNull` : les échanges
+ * consignés, les journaux et les imports SURVIVENT à la suppression du compte.
+ * Ce n'est pas l'historique qui se perd, c'est son ATTRIBUTION — et surtout les
+ * rattachements vivants : un client sans responsable et une relance sans
+ * assigné ne réapparaissent dans aucune liste de personne.
+ *
+ * C'est exactement ainsi qu'un portefeuille devient orphelin sans que rien ne
+ * le signale. Ces chiffres sont donc montrés AVANT, pas après.
+ */
+export type UserFootprint = {
+  clients: number
+  tasks: number
+  blockers: number
+  contacts: number
+  groups: number
+}
+
+export async function userFootprint(userId: string): Promise<UserFootprint> {
+  await requireRole('ADMIN')
+
+  const [clients, tasks, blockers, contacts, groups] = await Promise.all([
+    db.client.count({ where: { ownerId: userId, archivedAt: null } }),
+    db.followUpTask.count({
+      where: { assigneeId: userId, status: { in: ['OPEN', 'ESCALATED'] } },
+    }),
+    db.blocker.count({ where: { assigneeId: userId, resolvedAt: null } }),
+    db.contact.count({ where: { userId } }),
+    db.userGroupMember.count({ where: { userId } }),
+  ])
+
+  return { clients, tasks, blockers, contacts, groups }
+}
+
+/**
+ * Supprime définitivement un compte, à condition qu'il soit déjà désactivé.
+ *
+ * La désactivation préalable n'est pas une formalité : elle a déjà fermé les
+ * sessions et retiré la personne des écrans, ce qui laisse le temps de
+ * constater ce qui se détache. Autoriser la suppression directe reviendrait à
+ * confondre « cette personne est partie » et « je veux effacer sa trace ».
+ *
+ * La désactivation reste d'ailleurs le geste normal. Supprimer n'a de sens que
+ * pour un compte créé par erreur, une adresse mal saisie lors d'une invitation,
+ * ou une obligation d'effacement.
+ */
+export async function deleteUser(userId: string): Promise<TeamState> {
+  const admin = await requireRole('ADMIN')
+
+  if (userId === admin.id) {
+    return { error: 'Vous ne pouvez pas supprimer votre propre compte.' }
+  }
+
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { isActive: true, name: true, role: true },
+  })
+  if (!user) return { error: 'Utilisateur introuvable.' }
+
+  if (user.isActive) {
+    return {
+      error:
+        'Désactivez d’abord ce compte : la suppression est irréversible et ne doit pas se faire d’un seul geste.',
+    }
+  }
+
+  // Un super administrateur ne se supprime pas depuis cet écran : le rang
+  // gouverne les fonctions IA, et le perdre par inadvertance laisserait
+  // l'espace sans personne pour les rétablir.
+  if (user.role === 'SUPER_ADMIN') {
+    return {
+      error:
+        'Un compte super administrateur ne se supprime pas ici. Rétrogradez-le d’abord.',
+    }
+  }
+
+  // `SetNull` sur les relations d'historique, `Cascade` sur les sessions, les
+  // abonnements push et les appartenances aux groupes : la base se charge du
+  // détachement, décrit dans le schéma plutôt que réécrit ici.
+  await db.user.delete({ where: { id: userId } })
+
+  revalidatePath('/equipe')
+  return {
+    success: `Compte de ${user.name} supprimé. L’historique reste, sans son nom.`,
+  }
+}
