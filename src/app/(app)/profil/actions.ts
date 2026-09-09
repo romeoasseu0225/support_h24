@@ -85,3 +85,54 @@ export async function changePassword(
         : 'Mot de passe modifié.',
   }
 }
+
+/**
+ * Chacun corrige son propre nom d'affichage.
+ *
+ * Devenu nécessaire avec l'invitation par simple adresse : le nom y est DÉDUIT
+ * de la partie locale — « jean.dupont@bpay.com » donne « Jean Dupont » — et
+ * cette supposition se trompe dès que l'adresse ne suit pas ce format.
+ * « jdupont », « contact », « j.d.2 » ne sont pas des noms.
+ *
+ * Sans cet écran, une déduction ratée restait affichée pour toujours : ni
+ * l'intéressé ni un administrateur ne pouvait la corriger.
+ *
+ * Le nom n'est qu'un affichage. L'identité de connexion reste l'adresse, et le
+ * changer n'ouvre donc aucun accès — c'est pourquoi il ne demande pas le mot de
+ * passe, contrairement au changement de mot de passe lui-même.
+ */
+const nameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Le nom doit faire au moins deux caractères')
+    .max(80, 'Le nom ne peut pas dépasser 80 caractères'),
+})
+
+export async function updateName(
+  _prev: ProfileState,
+  formData: FormData,
+): Promise<ProfileState> {
+  const user = await requireUser()
+
+  const parsed = nameSchema.safeParse({ name: formData.get('name') })
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Nom invalide' }
+  }
+
+  if (parsed.data.name === user.name) {
+    return { success: 'Aucun changement : le nom est déjà celui-là.' }
+  }
+
+  await db.user.update({
+    where: { id: user.id },
+    data: { name: parsed.data.name },
+  })
+
+  // Le nom paraît dans la barre latérale, sur les relances, dans l'historique
+  // des contacts et sur les fiches clients. Revalider la seule page du profil
+  // laisserait l'ancien nom partout ailleurs jusqu'au prochain chargement.
+  revalidatePath('/', 'layout')
+
+  return { success: 'Nom mis à jour.' }
+}

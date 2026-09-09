@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { ROLE_LABELS } from '@/lib/constants'
 import { formatDateTime, initials } from '@/lib/utils'
 import { Card, CardHeader, PageHeader } from '@/components/ui'
+import { NameForm } from './name-form'
 import { PasswordForm } from './password-form'
 import { PushToggle } from './push-toggle'
 
@@ -41,6 +42,11 @@ export default async function ProfilPage() {
             </p>
           </div>
         </div>
+
+        {/* L'adresse et le rôle ne s'éditent pas ici : la première est
+            l'identifiant de connexion, le second relève d'un administrateur.
+            Seul le nom, qui n'est qu'un affichage, appartient à son porteur. */}
+        <NameForm current={user.name} />
       </Card>
 
       <div data-tour="profil.motdepasse">
