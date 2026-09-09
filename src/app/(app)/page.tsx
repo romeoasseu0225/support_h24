@@ -23,7 +23,15 @@ export default async function DashboardPage() {
       orderBy: [{ status: 'desc' }, { dueAt: 'asc' }],
       take: 8,
       include: {
-        client: { select: { id: true, name: true, stage: true } },
+        client: {
+          select: {
+            id: true,
+            name: true,
+            stage: true,
+            claimedById: true,
+            claimedBy: { select: { name: true } },
+          },
+        },
         assignee: { select: { name: true } },
       },
     }),
@@ -101,7 +109,7 @@ export default async function DashboardPage() {
           ) : (
             <ul className="divide-y divide-border">
               {tasks.map((task) => (
-                <TaskRow key={task.id} task={task} />
+                <TaskRow key={task.id} task={task} viewer={user} />
               ))}
             </ul>
           )}

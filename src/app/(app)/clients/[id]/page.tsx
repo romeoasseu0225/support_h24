@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, FileText, MessageSquare, Phone, Mail } from 'lucide-react'
+import { ArrowLeft, FileText, Lock, MessageSquare, Phone, Mail } from 'lucide-react'
 import { db } from '@/lib/db'
 import { requireUser } from '@/lib/auth'
 import { getSlaByStage, riskScore, silenceState } from '@/lib/cadence'
@@ -12,6 +12,8 @@ import {
 } from '@/lib/constants'
 import { formatDate, plural, timeAgo } from '@/lib/utils'
 import { Badge, Card, CardHeader, EmptyState } from '@/components/ui'
+import { HandButton } from '@/components/hand-button'
+import { etatDeLaMain } from '@/lib/claim'
 import { BoutonVisite } from '@/components/tour'
 import { ContactForm } from './contact-form'
 import { ImportPanel } from './import-panel'
@@ -20,13 +22,14 @@ import { BlockerPanel } from './blocker-panel'
 
 export default async function ClientPage({ params }: PageProps<'/clients/[id]'>) {
   const { id } = await params
-  await requireUser()
+  const user = await requireUser()
 
   const [client, slaByStage] = await Promise.all([
     db.client.findUnique({
       where: { id },
       include: {
         owner: { select: { id: true, name: true } },
+        claimedBy: { select: { id: true, name: true } },
         contacts: {
           orderBy: { occurredAt: 'desc' },
           take: 20,
@@ -62,6 +65,13 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
     },
     slaByStage,
   )
+
+  const main = etatDeLaMain(client, user)
+  // Grisée et sans interaction : le contenu reste LISIBLE — on doit pouvoir
+  // consulter un dossier qu'on n'a pas le droit de modifier, ne serait-ce que
+  // pour savoir quoi dire à celui qui l'occupe.
+  const zoneGrisee =
+    main.peutAgir ? '' : 'pointer-events-none select-none opacity-60'
 
   const doneMilestones = client.milestones.filter(
     (m) => m.status === 'DONE',
@@ -109,7 +119,16 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <HandButton
+            clientId={client.id}
+            etat={{
+              occupantNom: client.claimedBy?.name ?? null,
+              parMoi: main.etat === 'mienne',
+              peutPrendre: main.peutPrendre,
+              peutRendre: main.peutRendre,
+            }}
+          />
           <Badge
             tone={
               silence.health === 'RED'
@@ -158,7 +177,26 @@ export default async function ClientPage({ params }: PageProps<'/clients/[id]'>)
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/*
+        Le bandeau précède la zone grisée : sans lui, on verrait une page éteinte
+        sans savoir pourquoi, et on croirait à une panne plutôt qu'à une règle.
+      */}
+      {main.etat === 'occupee' ? (
+        <div className="mb-6 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-warn">
+          <Lock className="mt-0.5 size-4 shrink-0" />
+          <p>
+            <strong className="font-medium">
+              {client.claimedBy?.name ?? 'Quelqu’un'}
+            </strong>{' '}
+            intervient sur ce dossier
+            {client.claimedAt ? ` depuis ${timeAgo(client.claimedAt)}` : ''}.
+            Vous pouvez le consulter, non le modifier — parlez-lui avant d’agir,
+            ou demandez à un administrateur de reprendre la main.
+          </p>
+        </div>
+      ) : null}
+
+      <div className={`grid gap-6 lg:grid-cols-3 ${zoneGrisee}`}>
         <div className="space-y-6 lg:col-span-2">
           <div data-tour="client.contact">
             <ContactForm

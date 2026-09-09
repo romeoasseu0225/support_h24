@@ -19,7 +19,15 @@ export default async function RelancesPage() {
       where: { status: { in: ['OPEN', 'ESCALATED'] }, assigneeId: user.id },
       orderBy: [{ status: 'desc' }, { dueAt: 'asc' }],
       include: {
-        client: { select: { id: true, name: true, stage: true } },
+        client: {
+          select: {
+            id: true,
+            name: true,
+            stage: true,
+            claimedById: true,
+            claimedBy: { select: { name: true } },
+          },
+        },
         assignee: { select: { name: true } },
       },
     }),
@@ -36,7 +44,15 @@ export default async function RelancesPage() {
       },
       orderBy: [{ status: 'desc' }, { dueAt: 'asc' }],
       include: {
-        client: { select: { id: true, name: true, stage: true } },
+        client: {
+          select: {
+            id: true,
+            name: true,
+            stage: true,
+            claimedById: true,
+            claimedBy: { select: { name: true } },
+          },
+        },
         assignee: { select: { name: true } },
       },
     }),
@@ -73,7 +89,7 @@ export default async function RelancesPage() {
           ) : (
             <ul className="divide-y divide-border">
               {mine.map((task) => (
-                <TaskRow key={task.id} task={task} />
+                <TaskRow key={task.id} task={task} viewer={user} />
               ))}
             </ul>
           )}
@@ -92,7 +108,7 @@ export default async function RelancesPage() {
           ) : (
             <ul className="divide-y divide-border">
               {others.map((task) => (
-                <TaskRow key={task.id} task={task} />
+                <TaskRow key={task.id} task={task} viewer={user} />
               ))}
             </ul>
           )}

@@ -7,6 +7,8 @@ import { db } from '@/lib/db'
 import { requireUser } from '@/lib/auth'
 import { BLOCKER_SIDE_LABELS } from '@/lib/constants'
 import { notifyCriticalBlocker } from '@/lib/notify'
+import { etatDeLaMain, peutAgirSurDossier, refusDeMain } from '@/lib/claim'
+import type { Role } from '@prisma/client'
 
 const STAGES = [
   'CONTACT',
@@ -124,6 +126,12 @@ export async function logContact(
   }
 
   const data = parsed.data
+
+  // Moitié serveur du grisage : l'interface désactive les champs, celle-ci
+  // refuse la requête. Sans les deux, la protection ne serait qu'un décor.
+  const refus = await verifierLaMain(data.clientId, user)
+  if (refus) return { error: refus }
+
   const occurredAt = new Date(data.occurredAt)
 
   const client = await db.client.findUnique({
@@ -210,6 +218,9 @@ export async function createBlocker(
     return { error: parsed.error.issues[0]?.message ?? 'Champs invalides' }
   }
 
+  const refus = await verifierLaMain(parsed.data.clientId, user)
+  if (refus) return { error: refus }
+
   const blocker = await db.blocker.create({
     data: { ...parsed.data, assigneeId: user.id, origin: 'MANUAL' },
     select: {
@@ -234,10 +245,19 @@ export async function createBlocker(
 }
 
 export async function setBlockerStatus(blockerId: string, status: string) {
-  await requireUser()
+  const user = await requireUser()
 
   const valid = ['OPEN', 'IN_PROGRESS', 'WAITING_CLIENT', 'RESOLVED'] as const
   if (!valid.includes(status as (typeof valid)[number])) return
+
+  // Le dossier se déduit du blocage : la main se vérifie sur lui, pas sur la
+  // ligne modifiée.
+  const blocage = await db.blocker.findUnique({
+    where: { id: blockerId },
+    select: { clientId: true },
+  })
+  if (!blocage) return
+  if (await verifierLaMain(blocage.clientId, user)) return
 
   await db.blocker.update({
     where: { id: blockerId },
@@ -253,13 +273,14 @@ export async function setBlockerStatus(blockerId: string, status: string) {
 // ------------------------------------------------------------------- Jalons
 
 export async function toggleMilestone(milestoneId: string) {
-  await requireUser()
+  const user = await requireUser()
 
   const milestone = await db.clientMilestone.findUnique({
     where: { id: milestoneId },
-    select: { status: true },
+    select: { status: true, clientId: true },
   })
   if (!milestone) return
+  if (await verifierLaMain(milestone.clientId, user)) return
 
   const done = milestone.status === 'DONE'
   await db.clientMilestone.update({
@@ -272,4 +293,96 @@ export async function toggleMilestone(milestoneId: string) {
   })
 
   revalidatePath('/', 'layout')
+}
+
+// ------------------------------------------------------------ Prise de main
+
+export type ClaimState = { error?: string; success?: string }
+
+/**
+ * Refuse l'écriture quand quelqu'un d'autre tient la main.
+ *
+ * Ce garde-fou est la moitié serveur du grisage : sans lui, l'interface
+ * désactiverait des boutons que n'importe quelle requête directe contournerait,
+ * et la protection ne serait qu'un décor. Les deux moitiés lisent la même règle,
+ * dans `claim.ts`.
+ */
+async function verifierLaMain(
+  clientId: string,
+  acteur: { id: string; role: Role },
+): Promise<string | null> {
+  const client = await db.client.findUnique({
+    where: { id: clientId },
+    select: {
+      claimedById: true,
+      claimedAt: true,
+      claimedBy: { select: { name: true } },
+    },
+  })
+  if (!client) return 'Dossier introuvable.'
+  if (peutAgirSurDossier(client, acteur)) return null
+  return refusDeMain(client.claimedBy?.name ?? null)
+}
+
+/** Lève la main : « je m'occupe de ce dossier ». */
+export async function claimClient(clientId: string): Promise<ClaimState> {
+  const user = await requireUser()
+
+  const client = await db.client.findUnique({
+    where: { id: clientId },
+    select: { claimedById: true, claimedBy: { select: { name: true } } },
+  })
+  if (!client) return { error: 'Dossier introuvable.' }
+
+  if (client.claimedById && client.claimedById !== user.id) {
+    return { error: refusDeMain(client.claimedBy?.name ?? null) }
+  }
+
+  await db.client.update({
+    where: { id: clientId },
+    data: { claimedById: user.id, claimedAt: new Date() },
+  })
+
+  // La liste des relances affiche la main : elle doit refléter la prise tout de
+  // suite, sinon deux personnes se croient encore libres d'intervenir.
+  revalidatePath('/', 'layout')
+  return { success: 'Vous avez la main sur ce dossier.' }
+}
+
+/**
+ * Rend la main. Un administrateur peut reprendre celle d'un autre : une main
+ * oubliée avant un congé rendrait sinon le dossier intouchable.
+ */
+export async function releaseClient(clientId: string): Promise<ClaimState> {
+  const user = await requireUser()
+
+  const client = await db.client.findUnique({
+    where: { id: clientId },
+    select: {
+      claimedById: true,
+      claimedAt: true,
+      claimedBy: { select: { name: true } },
+    },
+  })
+  if (!client) return { error: 'Dossier introuvable.' }
+  if (!client.claimedById) return { success: 'Ce dossier est déjà libre.' }
+
+  const etat = etatDeLaMain(client, user)
+  if (!etat.peutRendre) {
+    return { error: refusDeMain(client.claimedBy?.name ?? null) }
+  }
+
+  const reprise = etat.etat === 'occupee'
+
+  await db.client.update({
+    where: { id: clientId },
+    data: { claimedById: null, claimedAt: null },
+  })
+
+  revalidatePath('/', 'layout')
+  return {
+    success: reprise
+      ? `Main reprise à ${client.claimedBy?.name ?? 'son porteur'} : le dossier est de nouveau libre.`
+      : 'Main rendue : le dossier est de nouveau libre.',
+  }
 }

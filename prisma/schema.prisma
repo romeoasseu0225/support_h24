@@ -31,6 +31,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   ownedClients     Client[]          @relation("ClientOwner")
+  claimedClients   Client[]          @relation("ClientClaim")
   groups           UserGroupMember[]
   sessions         Session[]
   contacts         Contact[]
@@ -109,11 +110,22 @@ model Client {
   portalToken   String        @unique @default(cuid())
   portalEnabled Boolean       @default(false)
   notes         String?       @db.Text
+  /// Prise de main : qui intervient EN CE MOMENT sur le dossier.
+  ///
+  /// Distinct d'`ownerId`, qui dit à qui le dossier appartient sur la durée.
+  /// Celui-ci est temporaire et se rend : il sert à éviter que deux personnes
+  /// travaillent le même dossier sans le savoir, et à afficher qui l'occupe.
+  claimedById   String?
+  /// Horodatage de la prise, pour repérer une main oubliée depuis des jours.
+  claimedAt     DateTime?
   archivedAt    DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
   owner      User?                  @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// `SetNull` : la suppression d'un compte libère le dossier, au lieu de le
+  /// laisser verrouillé au nom de quelqu'un qui n'existe plus.
+  claimedBy  User?                  @relation("ClientClaim", fields: [claimedById], references: [id], onDelete: SetNull)
   group      UserGroup?             @relation(fields: [groupId], references: [id], onDelete: SetNull)
   contacts   Contact[]
   blockers   Blocker[]
