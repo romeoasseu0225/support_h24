@@ -21,7 +21,7 @@
     "db:status": "tsx scripts/db-status.ts",
     "check:whatsapp": "tsx scripts/check-whatsapp.ts",
     "check:import": "tsx scripts/check-import.ts",
-    "check": "npm run typecheck && npm run check:whatsapp && npm run check:webhook && npm run check:slack && npm run check:import && npm run check:groups && npm run check:detectors && npm run check:proactive && npm run check:alerting && npm run check:ai-toggle && npm run check:rapport && npm run check:notify-pure && npm run check:notify && npm run check:realtime && npm run check:sync && npm run check:pagination && npm run check:navigation && npm run check:tours && npm run check:rentabilite && npm run smoke",
+    "check": "npm run typecheck && npm run check:whatsapp && npm run check:webhook && npm run check:slack && npm run check:import && npm run check:groups && npm run check:detectors && npm run check:proactive && npm run check:alerting && npm run check:ai-toggle && npm run check:rapport && npm run check:notify-pure && npm run check:invitation && npm run check:notify && npm run check:realtime && npm run check:sync && npm run check:pagination && npm run check:navigation && npm run check:tours && npm run check:rentabilite && npm run smoke",
     "db:connections": "tsx scripts/db-connections.ts",
     "admin": "tsx scripts/create-admin.ts",
     "check:groups": "tsx scripts/check-groups.ts",
@@ -45,7 +45,8 @@
     "check:rentabilite": "tsx scripts/check-rentabilite.ts",
     "rentabilite:backfill": "tsx scripts/backfill-rentabilite.ts",
     "guide:pdf": "tsx scripts/build-guide-pdf.ts",
-    "check:tours": "tsx scripts/check-tours.ts"
+    "check:tours": "tsx scripts/check-tours.ts",
+    "check:invitation": "tsx scripts/check-invitation.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.120.0",

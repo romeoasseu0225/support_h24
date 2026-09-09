@@ -6,6 +6,7 @@ import { z } from 'zod'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/auth'
+import { sendInvitation } from '@/lib/invitation'
 
 export type TeamState = {
   error?: string
@@ -13,6 +14,16 @@ export type TeamState = {
   /** Affiché une seule fois : il n'est jamais relisible ensuite. */
   generatedPassword?: string
   generatedFor?: string
+  /**
+   * Sort du courriel d'accès. `undefined` quand aucun envoi n'était attendu.
+   *
+   * L'échec ne doit PAS annuler la création : le compte existe, le mot de passe
+   * est valide, et seul l'acheminement a manqué. L'interface affiche alors le
+   * mot de passe pour transmission manuelle, plutôt que de laisser croire à un
+   * échec complet.
+   */
+  emailSent?: boolean
+  emailError?: string
 }
 
 /** ~120 bits d'entropie. Le mot de passe n'est stocké que haché. */
@@ -74,11 +85,21 @@ export async function createUser(
     },
   })
 
+  const courriel = await sendInvitation({
+    email: parsed.data.email,
+    name: parsed.data.name,
+    password,
+  })
+
   revalidatePath('/equipe')
   return {
-    success: `Compte créé pour ${parsed.data.name}.`,
+    success: courriel.sent
+      ? `Compte créé pour ${parsed.data.name}. Ses accès lui ont été envoyés par courriel.`
+      : `Compte créé pour ${parsed.data.name}.`,
     generatedPassword: password,
     generatedFor: parsed.data.email,
+    emailSent: courriel.sent,
+    emailError: courriel.error,
   }
 }
 
@@ -183,11 +204,22 @@ export async function resetUserPassword(userId: string): Promise<TeamState> {
   })
   await db.session.deleteMany({ where: { userId } })
 
+  const courriel = await sendInvitation({
+    email: user.email,
+    name: user.name,
+    password,
+    reset: true,
+  })
+
   revalidatePath('/equipe')
   return {
-    success: `Mot de passe réinitialisé pour ${user.name}. Ses sessions ont été fermées.`,
+    success: courriel.sent
+      ? `Mot de passe réinitialisé pour ${user.name}, et envoyé à son adresse. Ses sessions ont été fermées.`
+      : `Mot de passe réinitialisé pour ${user.name}. Ses sessions ont été fermées.`,
     generatedPassword: password,
     generatedFor: user.email,
+    emailSent: courriel.sent,
+    emailError: courriel.error,
   }
 }
 

@@ -348,14 +348,35 @@ export function Feedback({ state }: { state: TeamState }) {
         <Check className="mt-0.5 size-4 shrink-0" />
         {state.success}
       </p>
+      {/*
+        Le mot de passe reste affiché même quand le courriel est parti : il
+        n'est plus relisible ensuite, et un message qui n'arrive pas — filtre
+        anti-spam, adresse mal saisie — laisserait sinon la personne sans accès
+        et l'administrateur sans recours.
+
+        Ce qui change, c'est ce qu'on en dit. Envoyé, il n'est qu'un filet ;
+        non envoyé, c'est le seul exemplaire, et la raison de l'échec doit être
+        lisible pour qu'on sache s'il faut corriger l'adresse ou le serveur.
+      */}
       {state.generatedPassword ? (
         <div className="mt-2 rounded-lg bg-surface px-3 py-2">
           <p className="text-xs text-muted">
-            Mot de passe pour {state.generatedFor} — affiché une seule fois :
+            {state.emailSent
+              ? `Envoyé à ${state.generatedFor}. Copie affichée ici une seule fois :`
+              : `Mot de passe pour ${state.generatedFor} — affiché une seule fois :`}
           </p>
-          <code className="mt-1 block font-mono text-sm font-semibold text-ink">
+          <code className="mt-1 block break-all font-mono text-sm font-semibold text-ink">
             {state.generatedPassword}
           </code>
+          {state.emailSent === false ? (
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-warn">
+              <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                Courriel non envoyé{state.emailError ? ` — ${state.emailError}` : ''}.
+                Transmettez ces accès vous-même.
+              </span>
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

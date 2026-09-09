@@ -113,6 +113,55 @@ export type EmailMessage = {
 }
 
 /**
+ * Envoie un courriel à UNE adresse nommée, sans passer par la liste d'alerte.
+ *
+ * `sendEmail` diffuse aux administrateurs, en copie cachée : c'est ce qu'il
+ * faut pour une alerte, et exactement ce qu'il ne faut pas pour un message
+ * personnel. Une invitation contient un mot de passe provisoire ; l'envoyer à
+ * toute la liste le divulguerait à des tiers, et le destinataire ne le
+ * recevrait qu'en copie cachée parmi d'autres.
+ *
+ * Contrairement à `sendEmail`, cette fonction rapporte l'échec au lieu de
+ * l'avaler : l'appelant vient de créer un compte, et doit savoir si la
+ * personne a reçu ses accès ou s'il faut les lui transmettre autrement.
+ */
+export async function sendEmailTo(
+  recipient: string,
+  message: EmailMessage,
+): Promise<{ sent: boolean; error?: string }> {
+  const active = await getActiveEmail()
+  if (!active) {
+    return { sent: false, error: 'Aucun serveur d’envoi configuré.' }
+  }
+
+  const transport = buildTransport(active.config, active.password)
+  try {
+    await transport.sendMail({
+      from: `"${active.config.fromName}" <${active.config.fromAddress}>`,
+      to: recipient,
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+    })
+    await db.channelConnection
+      .update({
+        where: { type: 'EMAIL' },
+        data: { lastUsedAt: new Date(), lastError: null },
+      })
+      .catch(() => {})
+    return { sent: true }
+  } catch (error) {
+    const traduit = translateSmtpError(error)
+    await db.channelConnection
+      .update({ where: { type: 'EMAIL' }, data: { lastError: traduit } })
+      .catch(() => {})
+    return { sent: false, error: traduit }
+  } finally {
+    transport.close()
+  }
+}
+
+/**
  * Envoie une alerte par courriel. Ne lève jamais : une panne SMTP ne doit pas
  * faire échouer le traitement qui l'a déclenchée.
  */
