@@ -25,6 +25,8 @@ type WatcherState = {
   scans: number
   probes: number
   lastError: string | null
+  /** La connexion à `bpay_bd` existait au dernier passage. */
+  configured: boolean
 }
 
 const globalForWatcher = globalThis as unknown as {
@@ -39,11 +41,14 @@ const state: WatcherState = (globalForWatcher.watcher ??= {
   scans: 0,
   probes: 0,
   lastError: null,
+  configured: false,
 })
 
 export function watcherStatus() {
   return {
-    active: state.timer !== null,
+    // « Actif » veut dire « surveille vraiment » : un minuteur qui tourne à
+    // vide faute de connexion configurée ne compte pas.
+    active: state.timer !== null && state.configured,
     intervalMs: PROBE_INTERVAL_MS,
     probes: state.probes,
     scans: state.scans,
@@ -59,6 +64,11 @@ async function tick(): Promise<void> {
   state.running = true
 
   try {
+    // La connexion se configure dans Réglages, serveur démarré : on la
+    // vérifie à chaque passage plutôt qu'une fois pour toutes au lancement.
+    state.configured = await proactiveDetectionAvailable()
+    if (!state.configured) return
+
     const pulse = await readPulse()
     state.probes += 1
 
@@ -99,15 +109,9 @@ async function tick(): Promise<void> {
 
 export function startWatcher(): void {
   if (state.timer) return
-  if (!proactiveDetectionAvailable()) {
-    console.log(
-      '[surveillant] BPAY_DATABASE_URL ou BPAY_DB_NAME absente — surveillance des transactions désactivée.',
-    )
-    return
-  }
 
   console.log(
-    `[surveillant] sonde toutes les ${Math.round(PROBE_INTERVAL_MS / 1000)} s, balayage forcé toutes les ${FORCED_SCAN_MS / 60_000} min.`,
+    `[surveillant] actif dès que la base métier est configurée (Réglages) — sonde toutes les ${Math.round(PROBE_INTERVAL_MS / 1000)} s, balayage forcé toutes les ${FORCED_SCAN_MS / 60_000} min.`,
   )
 
   // `unref` : ce minuteur ne doit pas empêcher le processus de s'arrêter.

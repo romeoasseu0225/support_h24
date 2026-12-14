@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/auth'
 import { inferStage, listMerchants } from '@/lib/bpay/merchants'
-import { proactiveDetectionAvailable } from '@/lib/bpay/readonly'
+import { BPAY_NOT_CONFIGURED, proactiveDetectionAvailable } from '@/lib/bpay/readonly'
 
 export type SyncState = {
   error?: string
@@ -27,10 +27,9 @@ export type SyncState = {
 export async function syncMerchants(): Promise<SyncState> {
   await requireRole('ADMIN')
 
-  if (!proactiveDetectionAvailable()) {
+  if (!(await proactiveDetectionAvailable())) {
     return {
-      error:
-        "BPAY_DATABASE_URL ou BPAY_DB_NAME n'est pas renseignée — impossible de lire les marchands.",
+      error: BPAY_NOT_CONFIGURED,
     }
   }
 

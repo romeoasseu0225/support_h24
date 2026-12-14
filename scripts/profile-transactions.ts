@@ -6,22 +6,11 @@
  */
 import 'dotenv/config'
 
-import mariadb from 'mariadb'
-
-const url = new URL(process.env.BPAY_DATABASE_URL!)
+import type mariadb from 'mariadb'
+import { openBpayPool } from '../src/lib/bpay/settings'
 const DAYS = Number(process.argv[2] ?? 30)
 
-const pool = mariadb.createPool({
-  host: url.hostname,
-  port: Number(url.port) || 3306,
-  user: decodeURIComponent(url.username),
-  password: decodeURIComponent(url.password),
-  database: process.env.BPAY_DB_NAME ?? 'bpay_bd',
-  ssl: { rejectUnauthorized: true },
-  connectionLimit: 2,
-  connectTimeout: 20_000,
-  acquireTimeout: 30_000,
-})
+let pool: mariadb.Pool | null = null
 
 function table(title: string, rows: Record<string, unknown>[]) {
   console.log(`\n── ${title} ──`)
@@ -38,6 +27,8 @@ function table(title: string, rows: Record<string, unknown>[]) {
 }
 
 async function main() {
+  const opened = await openBpayPool()
+  pool = opened.pool
   const conn = await pool.getConnection()
 
   try {
@@ -162,6 +153,6 @@ async function main() {
 
 main().catch(async (error) => {
   console.error(error.message ?? error)
-  await pool.end().catch(() => {})
+  await pool?.end().catch(() => {})
   process.exit(1)
 })

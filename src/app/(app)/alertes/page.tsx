@@ -16,7 +16,7 @@ export default async function AlertesPage() {
   const startOfDay = new Date()
   startOfDay.setUTCHours(0, 0, 0, 0)
 
-  const [alerts, clients] = await Promise.all([
+  const [alerts, clients, detectionReady] = await Promise.all([
     db.proactiveAlert.findMany({
       where: { detectedOn: { gte: startOfDay } },
       orderBy: [{ severity: 'desc' }, { createdAt: 'desc' }],
@@ -29,6 +29,7 @@ export default async function AlertesPage() {
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     }),
+    proactiveDetectionAvailable(),
   ])
 
   return (
@@ -45,7 +46,7 @@ export default async function AlertesPage() {
       {/* Le tableau interroge la base métier, distante et partagée. Il est isolé
           dans sa propre frontière pour que sa latence n'empêche pas les alertes
           — qui vivent dans notre base — de s'afficher tout de suite. */}
-      {proactiveDetectionAvailable() ? (
+      {detectionReady ? (
         <Suspense fallback={<CountrySkeleton />}>
           <CountryPanel />
         </Suspense>
@@ -66,7 +67,7 @@ export default async function AlertesPage() {
             client: alert.client,
           }))}
           clients={clients}
-          detectionReady={proactiveDetectionAvailable()}
+          detectionReady={detectionReady}
           aiReady={await aiUsable()}
         />
       </div>

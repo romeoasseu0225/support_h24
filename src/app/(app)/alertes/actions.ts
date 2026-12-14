@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireUser } from '@/lib/auth'
 import { runProactiveScan } from '@/lib/proactive'
+import { BPAY_NOT_CONFIGURED } from '@/lib/bpay/readonly'
 import { costUsd, formatCost } from '@/lib/ai/client'
 import { aiUnavailableReason } from '@/lib/ai/settings'
 import {
@@ -26,8 +27,7 @@ export async function scanNow(): Promise<AlertState> {
     const result = await runProactiveScan()
     if (result.skipped) {
       return {
-        error:
-          "BPAY_DATABASE_URL ou BPAY_DB_NAME n'est pas renseignée — la détection proactive est désactivée.",
+        error: BPAY_NOT_CONFIGURED,
       }
     }
     return {

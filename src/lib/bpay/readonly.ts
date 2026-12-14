@@ -1,4 +1,5 @@
 import mariadb from 'mariadb'
+import { getBpayConnection, sslOption } from './settings'
 
 /**
  * Accès à la base métier `bpay_bd`, qui appartient à l'application de paiement
@@ -9,31 +10,37 @@ import mariadb from 'mariadb'
  *    par erreur depuis ce projet.
  */
 
-let pool: mariadb.Pool | null = null
+/** Message unique, pour que tous les écrans expliquent la même chose. */
+export const BPAY_NOT_CONFIGURED =
+  "La connexion à la base métier n'est pas configurée (Réglages → Base métier BPay) — la détection proactive est désactivée."
 
-export function proactiveDetectionAvailable(): boolean {
-  return Boolean(process.env.BPAY_DB_NAME && process.env.BPAY_DATABASE_URL)
+let pool: mariadb.Pool | null = null
+/** Identifie la connexion du pool courant : s'il change, le pool est refait. */
+let poolSignature: string | null = null
+
+/** La connexion à `bpay_bd` est-elle configurée dans Réglages ? */
+export async function proactiveDetectionAvailable(): Promise<boolean> {
+  return (await getBpayConnection().catch(() => null)) !== null
 }
 
-function getPool(): mariadb.Pool {
-  if (pool) return pool
+async function getPool(): Promise<mariadb.Pool> {
+  const connection = await getBpayConnection()
+  if (!connection) throw new Error(BPAY_NOT_CONFIGURED)
 
-  const raw = process.env.BPAY_DATABASE_URL
-  const database = process.env.BPAY_DB_NAME
-  if (!raw || !database) {
-    throw new Error(
-      'BPAY_DATABASE_URL ou BPAY_DB_NAME absente — la détection proactive est désactivée.',
-    )
-  }
+  // La connexion se règle depuis l'interface : une modification doit prendre
+  // effet sans redémarrer le serveur. L'ancien pool est fermé en arrière-plan.
+  const signature = JSON.stringify(connection)
+  if (pool && poolSignature === signature) return pool
+  if (pool) void pool.end().catch(() => undefined)
 
-  const url = new URL(raw)
+  poolSignature = signature
   pool = mariadb.createPool({
-    host: url.hostname,
-    port: Number(url.port) || 3306,
-    user: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password),
-    database,
-    ssl: { rejectUnauthorized: true },
+    host: connection.host,
+    port: connection.port,
+    user: connection.user,
+    password: connection.password,
+    database: connection.database,
+    ssl: sslOption(connection.ssl),
     // Base de production partagée : on reste discret et on rend vite la main.
     connectionLimit: 3,
     connectTimeout: 20_000,
@@ -57,7 +64,7 @@ export async function readQuery<T = Record<string, unknown>>(
   sql: string,
   params: unknown[] = [],
 ): Promise<T[]> {
-  const conn = await getPool().getConnection()
+  const conn = await (await getPool()).getConnection()
   try {
     await conn.query(`SET SESSION MAX_EXECUTION_TIME = ${STATEMENT_TIMEOUT_MS}`)
     // `bigIntAsNumber` : les COUNT() reviennent en BigInt sinon, ce qui casse
@@ -75,5 +82,6 @@ export async function closeBpayPool(): Promise<void> {
   if (pool) {
     await pool.end()
     pool = null
+    poolSignature = null
   }
 }

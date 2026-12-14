@@ -291,6 +291,12 @@ export const VISITES: Visite[] = [
           'L’interrupteur ne vaut que si une clé est configurée sur le serveur. Coupées, les fonctions IA disparaissent proprement : l’import des conversations et le suivi continuent, seule l’analyse s’arrête.',
       },
       {
+        ancre: 'reglages.bpay',
+        titre: 'La base métier',
+        texte:
+          'La connexion à la base de paiement, que seul un super administrateur renseigne. Elle est testée avant d’être enregistrée et toujours ouverte en lecture seule. Sans elle, la détection proactive, la rentabilité et la synchronisation des marchands restent éteintes.',
+      },
+      {
         ancre: 'reglages.email',
         titre: 'Le canal e-mail',
         texte:

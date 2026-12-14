@@ -27,7 +27,7 @@ function check(label: string, passed: boolean, detail = '') {
 }
 
 async function main() {
-  check('Détection proactive configurée', proactiveDetectionAvailable())
+  check('Détection proactive configurée', await proactiveDetectionAvailable())
 
   // Garde-fou principal : le serveur doit refuser l'écriture de lui-même.
   let writeRejected = false

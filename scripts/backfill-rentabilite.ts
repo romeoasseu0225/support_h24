@@ -21,8 +21,8 @@ function frenchDate(date: Date | null): string {
 }
 
 async function main() {
-  if (!proactiveDetectionAvailable()) {
-    console.log('BPAY_DATABASE_URL ou BPAY_DB_NAME absente — rien à synchroniser.')
+  if (!(await proactiveDetectionAvailable())) {
+    console.log('Base métier non configurée (Réglages) — rien à synchroniser.')
     return
   }
 

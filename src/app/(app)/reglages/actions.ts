@@ -14,6 +14,12 @@ import {
 } from '@/lib/channels/slack'
 import { sendSlackTest } from '@/lib/notify'
 import { setAiEnabled } from '@/lib/ai/settings'
+import {
+  deleteBpayConnection,
+  getStoredBpayPassword,
+  saveBpayConnection,
+  testBpayConnection,
+} from '@/lib/bpay/settings'
 import { sendInvitation } from '@/lib/invitation'
 import { lireInvites } from '@/lib/invite-parse'
 import {
@@ -477,4 +483,64 @@ export async function inviteByEmail(
     invalides: lecture.invalides,
     doublons: lecture.doublons,
   }
+}
+
+// ------------------------------------------------------- Base métier BPay
+
+const bpaySchema = z.object({
+  host: z.string().trim().min(1, 'Serveur requis'),
+  port: z.coerce.number().int().min(1).max(65535),
+  user: z.string().trim().min(1, 'Utilisateur requis'),
+  // Vide = on conserve le mot de passe déjà enregistré.
+  password: z.string(),
+  database: z.string().trim().min(1, 'Nom de la base requis'),
+  ssl: z.enum(['strict', 'accept_invalid', 'off']),
+})
+
+/**
+ * Ces identifiants ouvrent la base de paiement de production : seul un super
+ * administrateur peut les saisir, comme il est seul à pouvoir couper l'IA.
+ */
+export async function saveBpaySettings(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const user = await requireRole('SUPER_ADMIN')
+
+  const parsed = bpaySchema.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Champs invalides' }
+  }
+  const data = parsed.data
+
+  let password = data.password
+  if (!password) {
+    const stored = await getStoredBpayPassword()
+    if (stored === null) return { error: 'Renseignez le mot de passe.' }
+    password = stored
+  }
+
+  const connection = { ...data, password }
+
+  // Comme pour le SMTP : jamais d'enregistrement sans connexion éprouvée.
+  const check = await testBpayConnection(connection)
+  if (!check.ok) return { error: `Connexion refusée : ${check.error}` }
+  if (check.tables === 0) {
+    return {
+      error: `Connexion établie, mais « ${data.database} » ne contient aucune table visible pour cet utilisateur.`,
+    }
+  }
+
+  await saveBpayConnection(connection, user.email)
+
+  revalidatePath('/', 'layout')
+  return {
+    success: `Connexion validée : ${check.tables} tables lues dans « ${data.database} », en lecture seule. La détection proactive est active.`,
+  }
+}
+
+export async function disconnectBpay(): Promise<void> {
+  await requireRole('SUPER_ADMIN')
+  await deleteBpayConnection()
+  revalidatePath('/', 'layout')
 }

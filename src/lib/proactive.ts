@@ -35,7 +35,7 @@ const SEVERITY_MAP = {
  * l'équipe n'est jamais rouverte automatiquement.
  */
 export async function runProactiveScan(): Promise<ScanResult> {
-  if (!proactiveDetectionAvailable()) {
+  if (!(await proactiveDetectionAvailable())) {
     return { detected: 0, created: 0, updated: 0, notified: false, skipped: true }
   }
 

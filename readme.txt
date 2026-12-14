@@ -626,13 +626,14 @@ Tout vit dans .env, qui n'est jamais versionné :
 
   DATABASE_URL         PostgreSQL Supabase (pooler, port 6543)
   DIRECT_URL           PostgreSQL Supabase pour les migrations (port 5432)
-  BPAY_DATABASE_URL    serveur MySQL Azure de la base métier
-  BPAY_DB_NAME         base métier en lecture seule
   ANTHROPIC_API_KEY    analyse IA
   ENCRYPTION_KEY       chiffrement des jetons Slack (AES-256-GCM)
   SESSION_SECRET       cookies de session
   CRON_SECRET          route de balayage automatique
   APP_URL              liens dans les messages Slack
+
+La connexion à la base métier bpay_bd n'est pas dans .env : un super
+administrateur la saisit dans Réglages → Base métier BPay (chiffrée en base).
 
 NE METTEZ AUCUN MOT DE PASSE dans README.md ni dans ce fichier : ils sont suivis
 par git et partent sur GitLab. Un mot de passe committé reste dans l'historique

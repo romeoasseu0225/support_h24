@@ -13,16 +13,19 @@ import { EmailSettings } from './email-settings'
 import type { EmailConfig } from '@/lib/channels/email'
 import { DEFAULT_EMAIL_PREFS } from '@/lib/channels/email'
 import { getAiStatus } from '@/lib/ai/settings'
+import { getBpayConnectionSummary } from '@/lib/bpay/settings'
+import { BpaySettings } from './bpay-settings'
 
 export const metadata = { title: 'Réglages — SupportH24' }
 
 export default async function ReglagesPage() {
   const admin = await requireRole('ADMIN')
 
-  const [connection, mail, ai] = await Promise.all([
+  const [connection, mail, ai, bpay] = await Promise.all([
     db.channelConnection.findUnique({ where: { type: 'SLACK' } }),
     db.channelConnection.findUnique({ where: { type: 'EMAIL' } }),
     getAiStatus(),
+    getBpayConnectionSummary(),
   ])
 
   const config = (connection?.config ?? null) as SlackConfig | null
@@ -68,6 +71,21 @@ export default async function ReglagesPage() {
           canToggle={admin.role === 'SUPER_ADMIN'}
           updatedAt={ai.updatedAt}
           updatedBy={ai.updatedBy}
+        />
+      </div>
+
+      <div data-tour="reglages.bpay">
+        <BpaySettings
+          canEdit={admin.role === 'SUPER_ADMIN'}
+          connected={Boolean(bpay)}
+          host={bpay?.host ?? ''}
+          port={bpay?.port ?? 3306}
+          user={bpay?.user ?? ''}
+          database={bpay?.database ?? 'bpay_bd'}
+          ssl={bpay?.ssl ?? 'strict'}
+          passwordSet={bpay?.passwordSet ?? false}
+          updatedAt={bpay?.updatedAt ?? null}
+          updatedBy={bpay?.updatedBy ?? null}
         />
       </div>
 

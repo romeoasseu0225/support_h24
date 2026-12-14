@@ -3,7 +3,7 @@
  * lancer un processus de fond sans dépendre d'un planificateur externe.
  */
 export async function register() {
-  // Le surveillant ouvre des connexions MySQL et n'a de sens que côté Node :
+  // Le surveillant ouvre des connexions vers bpay_bd et n'a de sens que côté Node :
   // sur le runtime Edge, ces modules ne sont pas disponibles.
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
 
