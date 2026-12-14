@@ -2,24 +2,15 @@ import 'dotenv/config'
 
 import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
-import { PrismaMariaDb } from '@prisma/adapter-mariadb'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 import {
   DEFAULT_MILESTONES,
   DEFAULT_SILENCE_SLA_DAYS,
 } from '../src/lib/constants'
 
-const url = new URL(process.env.DATABASE_URL!)
 const db = new PrismaClient({
-  adapter: new PrismaMariaDb({
-    host: url.hostname,
-    port: Number(url.port) || 3306,
-    user: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password),
-    database: url.pathname.slice(1),
-    ssl: { rejectUnauthorized: true },
-    connectionLimit: 5,
-  }),
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL!, max: 5 }),
 })
 
 async function main() {
@@ -51,7 +42,9 @@ async function main() {
   console.log(`✔ ${DEFAULT_MILESTONES.length} jalons d'intégration`)
 
   // 3. Compte administrateur initial.
-  const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@bpay.local'
+  // En minuscules comme à la connexion : PostgreSQL compare les textes à la
+  // casse près, et une majuscule ici rendrait le compte introuvable.
+  const email = (process.env.SEED_ADMIN_EMAIL ?? 'admin@bpay.local').trim().toLowerCase()
   const existing = await db.user.findUnique({ where: { email } })
 
   if (existing) {

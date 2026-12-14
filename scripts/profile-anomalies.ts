@@ -7,7 +7,7 @@ import 'dotenv/config'
 
 import mariadb from 'mariadb'
 
-const url = new URL(process.env.DATABASE_URL!)
+const url = new URL(process.env.BPAY_DATABASE_URL!)
 
 const pool = mariadb.createPool({
   host: url.hostname,

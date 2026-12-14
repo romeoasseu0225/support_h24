@@ -101,7 +101,7 @@ export function startWatcher(): void {
   if (state.timer) return
   if (!proactiveDetectionAvailable()) {
     console.log(
-      '[surveillant] BPAY_DB_NAME absente — surveillance des transactions désactivée.',
+      '[surveillant] BPAY_DATABASE_URL ou BPAY_DB_NAME absente — surveillance des transactions désactivée.',
     )
     return
   }

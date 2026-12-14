@@ -1,44 +1,28 @@
-import { PrismaMariaDb } from '@prisma/adapter-mariadb'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 
 /**
- * DATABASE_URL est écrite au format Prisma (pour Migrate, cf. prisma.config.ts).
- * Le driver mariadb attend un objet de configuration, d'où cette conversion —
- * en particulier `sslaccept=strict` côté Prisma devient `ssl` côté driver.
+ * La base vit chez Supabase (PostgreSQL). DATABASE_URL vise son pooler en mode
+ * « transaction » (port 6543) : chaque requête emprunte une connexion serveur
+ * le temps d'une transaction puis la rend, ce qui convient aux rafales de
+ * requêtes courtes d'une application web. Migrate, lui, passe par DIRECT_URL
+ * (cf. prisma.config.ts).
  */
 function adapterConfig() {
-  const raw = process.env.DATABASE_URL
-  if (!raw) {
+  const connectionString = process.env.DATABASE_URL
+  if (!connectionString) {
     throw new Error('DATABASE_URL manquante — copiez .env.example vers .env')
   }
 
-  const url = new URL(raw)
-  const sslMode = url.searchParams.get('sslaccept')
-  const isLocal = url.hostname === '127.0.0.1' || url.hostname === 'localhost'
-
   return {
-    host: url.hostname,
-    port: Number(url.port) || 3306,
-    user: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password),
-    database: url.pathname.slice(1),
-    // Azure Database for MySQL impose TLS, contrairement à notre MySQL local.
-    ssl: isLocal
-      ? false
-      : sslMode === 'accept_invalid_certs'
-        ? { rejectUnauthorized: false }
-        : { rejectUnauthorized: true },
-
+    connectionString,
+    // Le pooler Supabase multiplexe déjà : un petit pool local suffit, et un
+    // plus grand ne ferait que mettre des connexions en file côté serveur.
+    max: 10,
     // La base est distante et chaque connexion passe une poignée de main TLS :
-    // les valeurs par défaut du driver, pensées pour un serveur local, font
-    // expirer l'acquisition dès que quelques requêtes partent en parallèle.
-    connectionLimit: 10,
-    acquireTimeout: 30_000,
-    connectTimeout: 20_000,
-    initializationTimeout: 30_000,
-    // La base est partagée avec d'autres applications BPay, qui y laissent
-    // déjà des centaines de connexions dormantes : on rend les nôtres vite.
-    idleTimeout: 60,
+    // on laisse le temps de l'établir, et on rend vite celles qui dorment.
+    connectionTimeoutMillis: 20_000,
+    idleTimeoutMillis: 60_000,
   }
 }
 
@@ -50,7 +34,7 @@ const globalForPrisma = globalThis as unknown as {
 
 function createClient() {
   return new PrismaClient({
-    adapter: new PrismaMariaDb(adapterConfig()),
+    adapter: new PrismaPg(adapterConfig()),
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   })
 }

@@ -45,7 +45,7 @@ DÉMARRER
 
   npm install
   cp .env.example .env        puis renseigner les valeurs
-  npm run db:push             créer les tables
+  npm run db:deploy           créer les tables (migrations)
   npm run seed                jalons, délais de relance, compte admin
   npm run dev                 http://localhost:3000
 
@@ -240,7 +240,7 @@ BASES DE DONNÉES
   npm run db:deploy       appliquer les migrations (prod, CI)
   npm run db:migrate:status  ce qui est appliqué et ce qui reste
   npm run db:status       tables et volumétrie
-  npm run db:connections  état des connexions MySQL
+  npm run db:connections  état des connexions PostgreSQL
 
 CHANGER LE SCHÉMA : LA SEULE PROCÉDURE
 
@@ -268,7 +268,7 @@ préexistait à l'historique de migrations.
 
 Deux bases, à ne pas confondre :
 
-  support_management_db   propriété de cette application, gérée par Prisma.
+  Supabase (PostgreSQL)   propriété de cette application, gérée par Prisma.
   bpay_bd                 base métier, accédée en LECTURE SEULE pour la
                           détection proactive. Aucun schéma Prisma ne la
                           décrit : elle ne peut pas être migrée depuis ici,
@@ -429,7 +429,7 @@ prisma.config.ts, dont `env('DATABASE_URL')` LEVE quand la variable manque.
 Sans elle, chaque job meurt avant sa premiere commande — le job « lint »
 echouait ainsi sans avoir jamais execute eslint. La valeur du pipeline est un
 leurre : `generate` lit le schema et ecrit le client, il ne se connecte jamais.
-Aucun job ne parle a MySQL ; les migrations tournent sur le serveur.
+Aucun job ne parle a la base ; les migrations tournent sur le serveur.
 
 `npm run typecheck` lance `next typegen` avant `tsc`. Les types PageProps et
 LayoutProps sont GENERES par Next dans .next/types : sur une copie fraiche ils
@@ -460,7 +460,7 @@ CE QUE FAIT LE DEPLOIEMENT
   pm2 save
 
 Les migrations tournent SUR LE SERVEUR, pas dans le runner : c'est la que se
-trouve l'acces a la base. Aucun etage du pipeline ne se connecte a MySQL.
+trouve l'acces a la base. Aucun etage du pipeline ne se connecte a la base.
 
 `npm run check` N'EST PAS dans le pipeline et ne doit pas y entrer : la suite
 lit la base metier de production, ecrit des alertes, cree puis supprime des
@@ -500,7 +500,7 @@ BASES DE DONNÉES
   npm run db:deploy       appliquer les migrations (prod, CI)
   npm run db:migrate:status  ce qui est appliqué et ce qui reste
   npm run db:status       tables et volumétrie
-  npm run db:connections  état des connexions MySQL
+  npm run db:connections  état des connexions PostgreSQL
 
 CHANGER LE SCHÉMA : LA SEULE PROCÉDURE
 
@@ -528,7 +528,7 @@ préexistait à l'historique de migrations.
 
 Deux bases, à ne pas confondre :
 
-  support_management_db   propriété de cette application, gérée par Prisma.
+  Supabase (PostgreSQL)   propriété de cette application, gérée par Prisma.
   bpay_bd                 base métier, accédée en LECTURE SEULE pour la
                           détection proactive. Aucun schéma Prisma ne la
                           décrit : elle ne peut pas être migrée depuis ici,
@@ -624,7 +624,9 @@ SECRETS
 
 Tout vit dans .env, qui n'est jamais versionné :
 
-  DATABASE_URL         MySQL Azure
+  DATABASE_URL         PostgreSQL Supabase (pooler, port 6543)
+  DIRECT_URL           PostgreSQL Supabase pour les migrations (port 5432)
+  BPAY_DATABASE_URL    serveur MySQL Azure de la base métier
   BPAY_DB_NAME         base métier en lecture seule
   ANTHROPIC_API_KEY    analyse IA
   ENCRYPTION_KEY       chiffrement des jetons Slack (AES-256-GCM)

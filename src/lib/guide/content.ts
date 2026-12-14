@@ -132,7 +132,7 @@ export const GUIDE: Part[] = [
             head: ['Base', 'Contient', 'SupportH24 peut'],
             rows: [
               [
-                'support_management_db',
+                'Supabase (PostgreSQL)',
                 'Dossiers, contacts, blocages, relances, comptes, réglages',
                 'Lire et écrire — c’est sa base',
               ],

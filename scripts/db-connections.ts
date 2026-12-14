@@ -1,6 +1,7 @@
 /**
- * État des connexions côté serveur MySQL. Utile quand l'application signale
- * « pool timeout » : on distingue alors un pool trop petit d'un serveur saturé.
+ * État des connexions côté serveur PostgreSQL. Utile quand l'application
+ * signale un délai d'attente de connexion : on distingue alors un pool trop
+ * petit d'un serveur saturé.
  * Usage : npx tsx scripts/db-connections.ts
  */
 import 'dotenv/config'
@@ -8,38 +9,40 @@ import 'dotenv/config'
 import { db } from '../src/lib/db'
 
 async function main() {
-  const [limit] = await db.$queryRaw<{ Variable_name: string; Value: string }[]>`
-    SHOW VARIABLES LIKE 'max_connections'
+  const [limit] = await db.$queryRaw<{ max: number }[]>`
+    SELECT current_setting('max_connections')::int AS max
   `
-  const [used] = await db.$queryRaw<{ Variable_name: string; Value: string }[]>`
-    SHOW STATUS LIKE 'Threads_connected'
-  `
-  const [running] = await db.$queryRaw<{ Variable_name: string; Value: string }[]>`
-    SHOW STATUS LIKE 'Threads_running'
+  const [usage] = await db.$queryRaw<{ open: number; active: number }[]>`
+    SELECT COUNT(*)::int AS open,
+           COUNT(*) FILTER (WHERE state = 'active')::int AS active
+    FROM pg_stat_activity
+    WHERE backend_type = 'client backend'
   `
 
-  const max = Number(limit?.Value ?? 0)
-  const open = Number(used?.Value ?? 0)
+  const max = limit?.max ?? 0
+  const open = usage?.open ?? 0
 
   console.log(`max_connections    : ${max}`)
-  console.log(`Threads_connected  : ${open}`)
-  console.log(`Threads_running    : ${running?.Value}`)
+  console.log(`Connexions ouvertes: ${open}`)
+  console.log(`Dont actives       : ${usage?.active ?? 0}`)
   console.log(
     `Occupation         : ${max > 0 ? Math.round((open / max) * 100) : 0} %`,
   )
 
-  const mine = await db.$queryRaw<
-    { id: bigint; user: string; host: string; command: string; time: number }[]
+  const sessions = await db.$queryRaw<
+    { pid: number; user: string; state: string | null; time: number }[]
   >`
-    SELECT ID AS id, USER AS user, HOST AS host, COMMAND AS command, TIME AS time
-    FROM information_schema.PROCESSLIST
-    ORDER BY TIME DESC
+    SELECT pid, usename AS user, state,
+           EXTRACT(EPOCH FROM now() - backend_start)::int AS time
+    FROM pg_stat_activity
+    WHERE backend_type = 'client backend'
+    ORDER BY backend_start
   `
 
-  console.log(`\nSessions ouvertes : ${mine.length}`)
-  for (const row of mine.slice(0, 15)) {
+  console.log(`\nSessions ouvertes : ${sessions.length}`)
+  for (const row of sessions.slice(0, 15)) {
     console.log(
-      `  #${row.id} ${row.user.padEnd(12)} ${row.command.padEnd(8)} ${row.time}s`,
+      `  #${row.pid} ${row.user.padEnd(20)} ${String(row.state ?? '?').padEnd(20)} ${row.time}s`,
     )
   }
 }

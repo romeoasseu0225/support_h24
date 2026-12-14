@@ -431,7 +431,7 @@ async function testRealBalance() {
   console.log('\n— Balance réelle, depuis l’agrégat quotidien —\n')
 
   if (!proactiveDetectionAvailable()) {
-    console.log('BPAY_DB_NAME absente : contrôle sur la base réelle ignoré.')
+    console.log('BPAY_DATABASE_URL ou BPAY_DB_NAME absente : contrôle sur la base réelle ignoré.')
     return
   }
 

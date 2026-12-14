@@ -1,6 +1,6 @@
 /**
  * Vérifie le cycle complet de la détection proactive contre les deux bases :
- * lecture seule sur bpay_bd, écriture des alertes dans support_management_db,
+ * lecture seule sur bpay_bd, écriture des alertes dans la base Supabase,
  * et absence de doublon quand le balayage est relancé.
  * Usage : npx tsx scripts/check-proactive.ts
  */

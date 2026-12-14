@@ -53,10 +53,10 @@ default:
 # job « lint » échouait ainsi sans avoir jamais exécuté eslint.
 #
 # C'est un leurre, pas un secret : `generate` lit le schéma et écrit le client,
-# il ne se connecte jamais. Aucun job de ce pipeline ne parle à MySQL ; les
+# il ne se connecte jamais. Aucun job de ce pipeline ne parle à la base ; les
 # migrations tournent sur le serveur.
 variables:
-  DATABASE_URL: 'mysql://compilation:compilation@127.0.0.1:3306/compilation'
+  DATABASE_URL: 'postgresql://compilation:compilation@127.0.0.1:5432/compilation'
 
 stages:
   - verifier
@@ -92,7 +92,7 @@ construire:
   # DATABASE_URL vient des variables globales. `src/lib/db.ts` construit lui
   # aussi son client au chargement du module et lèverait sans elle : la
   # compilation importe les modules de route. Elle ne se connecte pas pour
-  # autant — le pool mariadb attend la première requête, et toutes les pages
+  # autant — le pool pg attend la première requête, et toutes les pages
   # dépendent du cookie de session, donc sont rendues à la demande.
   script:
     - npm run build

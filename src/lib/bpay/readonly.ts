@@ -12,17 +12,17 @@ import mariadb from 'mariadb'
 let pool: mariadb.Pool | null = null
 
 export function proactiveDetectionAvailable(): boolean {
-  return Boolean(process.env.BPAY_DB_NAME && process.env.DATABASE_URL)
+  return Boolean(process.env.BPAY_DB_NAME && process.env.BPAY_DATABASE_URL)
 }
 
 function getPool(): mariadb.Pool {
   if (pool) return pool
 
-  const raw = process.env.DATABASE_URL
+  const raw = process.env.BPAY_DATABASE_URL
   const database = process.env.BPAY_DB_NAME
   if (!raw || !database) {
     throw new Error(
-      'BPAY_DB_NAME absente — la détection proactive est désactivée.',
+      'BPAY_DATABASE_URL ou BPAY_DB_NAME absente — la détection proactive est désactivée.',
     )
   }
 

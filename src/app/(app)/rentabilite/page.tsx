@@ -34,7 +34,7 @@ export default async function RentabilitePage({
           <EmptyState
             icon={<Scale className="size-8" />}
             title="Base métier non configurée"
-            description="Renseignez BPAY_DB_NAME dans .env : les montants et les taux de commission viennent de la base de paiement, lue en lecture seule."
+            description="Renseignez BPAY_DATABASE_URL et BPAY_DB_NAME dans .env : les montants et les taux de commission viennent de la base de paiement, lue en lecture seule."
           />
         </Card>
       </>

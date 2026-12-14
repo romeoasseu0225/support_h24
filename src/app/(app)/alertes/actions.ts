@@ -27,7 +27,7 @@ export async function scanNow(): Promise<AlertState> {
     if (result.skipped) {
       return {
         error:
-          "BPAY_DB_NAME n'est pas renseignée — la détection proactive est désactivée.",
+          "BPAY_DATABASE_URL ou BPAY_DB_NAME n'est pas renseignée — la détection proactive est désactivée.",
       }
     }
     return {

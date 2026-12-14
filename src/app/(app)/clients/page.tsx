@@ -20,7 +20,7 @@ export default async function ClientsPage({
   const requested = Number(params.page)
   const { clients, total, page, pageCount, pageSize } = await listClientsPage(
     {
-      ...(query ? { name: { contains: query } } : {}),
+      ...(query ? { name: { contains: query, mode: 'insensitive' } } : {}),
       ...(stage ? { stage: stage as never } : {}),
     },
     Number.isFinite(requested) && requested > 0 ? requested : 1,

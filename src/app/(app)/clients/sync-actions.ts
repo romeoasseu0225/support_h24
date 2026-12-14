@@ -30,7 +30,7 @@ export async function syncMerchants(): Promise<SyncState> {
   if (!proactiveDetectionAvailable()) {
     return {
       error:
-        "BPAY_DB_NAME n'est pas renseignée — impossible de lire les marchands.",
+        "BPAY_DATABASE_URL ou BPAY_DB_NAME n'est pas renseignée — impossible de lire les marchands.",
     }
   }
 

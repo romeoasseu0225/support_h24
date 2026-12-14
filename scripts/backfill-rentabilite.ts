@@ -22,7 +22,7 @@ function frenchDate(date: Date | null): string {
 
 async function main() {
   if (!proactiveDetectionAvailable()) {
-    console.log('BPAY_DB_NAME absente — rien à synchroniser.')
+    console.log('BPAY_DATABASE_URL ou BPAY_DB_NAME absente — rien à synchroniser.')
     return
   }
 

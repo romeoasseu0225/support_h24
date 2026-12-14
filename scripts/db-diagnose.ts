@@ -1,67 +1,63 @@
 /**
  * Diagnostic de saturation des connexions, avec une connexion directe et
  * éphémère — donc indépendante des pools de l'application.
+ * Passe par DIRECT_URL quand elle existe : le pooler en mode transaction
+ * masquerait l'état réel du serveur.
  * Usage : npx tsx scripts/db-diagnose.ts
  */
 import 'dotenv/config'
 
-import mariadb from 'mariadb'
-
-const url = new URL(process.env.DATABASE_URL!)
+import { Client } from 'pg'
 
 async function main() {
   const started = Date.now()
-  const conn = await mariadb.createConnection({
-    host: url.hostname,
-    port: Number(url.port) || 3306,
-    user: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password),
-    ssl: { rejectUnauthorized: true },
-    connectTimeout: 25_000,
+  const client = new Client({
+    connectionString: process.env.DIRECT_URL || process.env.DATABASE_URL,
+    connectionTimeoutMillis: 25_000,
   })
+  await client.connect()
   console.log(`Connexion directe établie en ${Date.now() - started} ms\n`)
 
-  const vars: { Variable_name: string; Value: string }[] = await conn.query(
-    `SHOW VARIABLES WHERE Variable_name IN
-     ('max_connections','max_user_connections','wait_timeout','interactive_timeout')`,
+  const { rows: settings } = await client.query<{ name: string; setting: string }>(
+    `SELECT name, setting FROM pg_settings
+     WHERE name IN ('max_connections', 'idle_in_transaction_session_timeout', 'statement_timeout')
+     ORDER BY name`,
   )
-  for (const row of vars) {
-    console.log(`  ${row.Variable_name.padEnd(22)} ${row.Value}`)
+  for (const row of settings) {
+    console.log(`  ${row.name.padEnd(38)} ${row.setting}`)
   }
 
-  const status: { Variable_name: string; Value: string }[] = await conn.query(
-    `SHOW STATUS WHERE Variable_name IN
-     ('Threads_connected','Threads_running','Connection_errors_max_connections','Aborted_connects')`,
+  const { rows: byState } = await client.query<{
+    state: string | null
+    n: number
+    oldest: number | null
+  }>(
+    `SELECT state, COUNT(*)::int AS n,
+            EXTRACT(EPOCH FROM MAX(now() - state_change))::int AS oldest
+     FROM pg_stat_activity
+     WHERE backend_type = 'client backend'
+     GROUP BY state ORDER BY n DESC`,
   )
-  console.log()
-  for (const row of status) {
-    console.log(`  ${row.Variable_name.padEnd(34)} ${row.Value}`)
-  }
-
-  const byState: { command: string; n: number; oldest: number }[] =
-    await conn.query(
-      `SELECT COMMAND AS command, COUNT(*) AS n, MAX(TIME) AS oldest
-       FROM information_schema.PROCESSLIST
-       GROUP BY COMMAND ORDER BY n DESC`,
-    )
   console.log('\nConnexions par état :')
   for (const row of byState) {
     console.log(
-      `  ${String(row.command).padEnd(12)} ${String(row.n).padStart(4)}  (plus ancienne : ${row.oldest}s)`,
+      `  ${String(row.state ?? '(inconnu)').padEnd(28)} ${String(row.n).padStart(4)}  (plus ancienne : ${row.oldest ?? 0}s)`,
     )
   }
 
-  const byDb: { db: string | null; n: number }[] = await conn.query(
-    `SELECT DB AS db, COUNT(*) AS n
-     FROM information_schema.PROCESSLIST
-     GROUP BY DB ORDER BY n DESC`,
+  const { rows: byApp } = await client.query<{ app: string; user: string; n: number }>(
+    `SELECT COALESCE(NULLIF(application_name, ''), '(sans nom)') AS app,
+            usename AS user, COUNT(*)::int AS n
+     FROM pg_stat_activity
+     WHERE backend_type = 'client backend'
+     GROUP BY 1, 2 ORDER BY n DESC`,
   )
-  console.log('\nConnexions par base :')
-  for (const row of byDb) {
-    console.log(`  ${String(row.db ?? '(aucune)').padEnd(24)} ${row.n}`)
+  console.log('\nConnexions par application :')
+  for (const row of byApp) {
+    console.log(`  ${row.app.padEnd(28)} ${row.user.padEnd(20)} ${row.n}`)
   }
 
-  await conn.end()
+  await client.end()
 }
 
 main().catch((error) => {

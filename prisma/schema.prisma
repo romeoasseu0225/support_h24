@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
 }
 
 // ---------------------------------------------------------------- Utilisateurs
@@ -345,7 +345,7 @@ model WhatsappImport {
   clientId       String
   uploadedById   String?
   fileName       String
-  rawText        String    @db.LongText
+  rawText        String    @db.Text
   messageCount   Int       @default(0)
   firstMessageAt DateTime?
   lastMessageAt  DateTime?
