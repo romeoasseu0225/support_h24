@@ -29,6 +29,21 @@ export type TaskRowData = {
   assignee: { name: string } | null
 }
 
+function mainBouton(task: TaskRowData, main: ReturnType<typeof etatDeLaMain>) {
+  return (
+    <HandButton
+      clientId={task.client.id}
+      compact
+      etat={{
+        occupantNom: task.client.claimedBy?.name ?? null,
+        parMoi: main.etat === 'mienne',
+        peutPrendre: main.peutPrendre,
+        peutRendre: main.peutRendre,
+      }}
+    />
+  )
+}
+
 export function TaskRow({
   task,
   viewer,
@@ -100,19 +115,19 @@ export function TaskRow({
           résout par `querySelector`, donc elle désigne la première de la liste.
           La porter sur une ligne choisie demanderait à `TaskRow` de savoir son
           propre rang, ce qui ne le regarde pas.
+
+          Elle n'est posée que là où la main se clique : ailleurs, `HandButton`
+          n'affiche qu'un cadenas en lecture seule, et l'étape « Cliquez la
+          main » montrerait un geste impossible. Sans aucune main cliquable,
+          l'étape (facultative) est sautée.
         */
-        <div data-tour="relances.main" className="flex shrink-0 items-center pr-4">
-          <HandButton
-            clientId={task.client.id}
-            compact
-            etat={{
-              occupantNom: task.client.claimedBy?.name ?? null,
-              parMoi: main.etat === 'mienne',
-              peutPrendre: main.peutPrendre,
-              peutRendre: main.peutRendre,
-            }}
-          />
-        </div>
+        main.peutPrendre || main.peutRendre ? (
+          <div data-tour="relances.main" className="flex shrink-0 items-center pr-4">
+            {mainBouton(task, main)}
+          </div>
+        ) : (
+          <div className="flex shrink-0 items-center pr-4">{mainBouton(task, main)}</div>
+        )
       ) : null}
     </li>
   )
